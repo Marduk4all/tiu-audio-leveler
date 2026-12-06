@@ -1,16 +1,31 @@
 //! Audio-Ein-/Ausgabe für TIU Audio Leveler.
 //!
-//! Im MVP nur WAV (RIFF und RF64/BW64). Weitere Formate docken später über
-//! [`AudioSource`] / [`AudioSink`] an, ohne dass die Pipeline sich ändert.
+//! WAV (RIFF und RF64/BW64) wird direkt gelesen und geschrieben. Andere
+//! Eingabeformate werden in eine temporäre WAV-Datei dekodiert ([`Input`]).
 //!
 //! Konvention für Integer-Formate: `float = int / 2^(bits-1)`, beim Schreiben
 //! umgekehrt mit Rundung und Begrenzung. Damit sind 16/24-bit-Roundtrips bitexakt.
 
+mod decode;
+mod encode;
+mod flac;
+mod metadata;
+mod mp4;
+mod opus;
+mod resample;
 mod wav;
 
+pub use encode::{Encoding, encode, ffmpeg_available, ffmpeg_path};
+pub use metadata::{Metadata, metadata_fields};
 pub use wav::{WavReader, WavWriter};
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+/// Dateiendungen, die beim Durchsuchen von Ordnern als Eingabe gelten.
+pub const INPUT_EXTENSIONS: [&str; 12] = [
+    "wav", "wave", "mp3", "m4a", "m4b", "aac", "flac", "ogg", "oga", "opus", "aif", "aiff",
+];
 
 /// Sampleformat einer Datei.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -69,6 +84,12 @@ pub enum IoError {
     Io(#[from] std::io::Error),
     #[error("keine WAV-Datei (RIFF/RF64-Kopf fehlt)")]
     NotWav,
+    #[error("unbekanntes Audioformat")]
+    NotAudio,
+    #[error("abgebrochen")]
+    Cancelled,
+    #[error("Kodieren fehlgeschlagen: {0}")]
+    Encode(String),
     #[error("nicht unterstütztes Format: {0}")]
     Unsupported(String),
     #[error("defekte WAV-Datei: {0}")]
@@ -88,6 +109,14 @@ pub trait AudioSource: Send {
     /// 0 am Dateiende.
     fn read(&mut self, out: &mut [Vec<f32>], max_frames: usize) -> Result<usize>;
     fn seek(&mut self, frame: u64) -> Result<()>;
+    /// Quellformat, wenn die Eingabe dekodiert wurde (z. B. `"MP3"`).
+    fn codec(&self) -> Option<&str> {
+        None
+    }
+    /// Auffälligkeiten beim Dekodieren.
+    fn warnings(&self) -> &[String] {
+        &[]
+    }
 }
 
 /// Blockweise beschreibbare Audiosenke.
@@ -101,9 +130,59 @@ pub trait AudioSink: Send {
     fn finalize(self: Box<Self>) -> Result<()>;
 }
 
-/// Öffnet eine Audiodatei anhand ihres Inhalts (derzeit nur WAV).
+/// Eine vorbereitete Eingabedatei, die sich beliebig oft öffnen lässt.
+/// Dekodierte Formate bleiben dekodiert, solange ein `Input` oder eine Quelle
+/// davon lebt.
+#[derive(Debug, Clone)]
+pub struct Input {
+    path: PathBuf,
+    decoded: Option<Arc<decode::Decoded>>,
+}
+
+impl Input {
+    /// Prüft die Datei anhand ihres Inhalts und dekodiert sie bei Bedarf.
+    /// `cancelled` wird während des Dekodierens abgefragt.
+    pub fn prepare(path: &Path, cancelled: &dyn Fn() -> bool) -> Result<Input> {
+        let decoded = match WavReader::open(path) {
+            Ok(_) => None,
+            // Kein WAV oder ein WAV-Codec, den der eigene Leser nicht kennt.
+            Err(e @ (IoError::NotWav | IoError::Unsupported(_))) => {
+                match decode::decode_cached(path, cancelled) {
+                    Ok(d) => Some(d),
+                    Err(IoError::NotAudio) => return Err(e_or_not_audio(e)),
+                    Err(other) => return Err(other),
+                }
+            }
+            Err(e) => return Err(e),
+        };
+        Ok(Input {
+            path: path.to_path_buf(),
+            decoded,
+        })
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn open(&self) -> Result<Box<dyn AudioSource>> {
+        Ok(match &self.decoded {
+            Some(d) => Box::new(decode::DecodedSource::open(d.clone())?),
+            None => Box::new(WavReader::open(&self.path)?),
+        })
+    }
+}
+
+fn e_or_not_audio(wav: IoError) -> IoError {
+    match wav {
+        IoError::NotWav => IoError::NotAudio,
+        other => other,
+    }
+}
+
+/// Öffnet eine Audiodatei anhand ihres Inhalts.
 pub fn open_source(path: &Path) -> Result<Box<dyn AudioSource>> {
-    Ok(Box::new(WavReader::open(path)?))
+    Input::prepare(path, &|| false)?.open()
 }
 
 /// Legt eine Audiodatei an (derzeit immer WAV, RF64 bei Bedarf).

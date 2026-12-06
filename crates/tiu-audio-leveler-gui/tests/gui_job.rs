@@ -27,6 +27,7 @@ fn edited() -> Settings {
     s.denoise.profile.target_duration_s = 2.0;
     // Für den Vergleich alles einschalten, was eine Wirkung hat.
     for k in [
+        "hum.enabled",
         "highpass.enabled",
         "denoise.enabled",
         "knock.enabled",
@@ -39,6 +40,7 @@ fn edited() -> Settings {
         s.set_value(k, true.into()).unwrap();
     }
     s.loudness.mode = tiu_audio_leveler_pipeline::LoudnessMode::PerFile;
+    s.output.format = tiu_audio_leveler_pipeline::OutputFormat::Wav;
     s.validate().unwrap();
     s
 }
@@ -81,12 +83,13 @@ fn request(inputs: Vec<std::path::PathBuf>, s: Settings, label: &str) -> Request
         settings: s,
         preset_label: label.into(),
         jobs: 2,
+        metadata: Default::default(),
     }
 }
 
 /// Exportierte Datei neben der Eingabe.
 fn target(input: &Path, label: &str) -> std::path::PathBuf {
-    job::output_path(input, label)
+    job::output_path(input, label, tiu_audio_leveler_pipeline::OutputFormat::Wav)
 }
 
 #[test]

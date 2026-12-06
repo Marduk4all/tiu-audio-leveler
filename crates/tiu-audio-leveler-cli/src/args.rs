@@ -82,6 +82,30 @@ pub struct ProcessArgs {
     /// Obergrenze für Spitzen in dBTP (Default −1). Höher entlastet den Limiter, riskiert aber Verzerrungen nach MP3/AAC
     #[arg(long, allow_negative_numbers = true, value_name = "DBTP")]
     pub ceiling_dbtp: Option<f64>,
+    /// Ausgabeformat (Default wav). m4a braucht ein installiertes ffmpeg
+    #[arg(long, value_enum)]
+    pub format: Option<FormatArg>,
+    /// Bitrate für mp3, m4a und opus in kbit/s (Default 192)
+    #[arg(long, value_name = "KBPS")]
+    pub bitrate: Option<u32>,
+    /// Stereo auf Mono mischen
+    #[arg(long)]
+    pub mono: bool,
+    /// Metadaten setzen, z. B. --meta title=Folge 3 (title, artist, album, genre, date, comment, track …)
+    #[arg(long = "meta", value_name = "FELD=WERT")]
+    pub meta: Vec<String>,
+    /// Cover-Bild (JPEG oder PNG) einbetten
+    #[arg(long, value_name = "DATEI")]
+    pub cover: Option<PathBuf>,
+    /// Metadaten der Eingabe nicht übernehmen
+    #[arg(long)]
+    pub no_metadata: bool,
+    /// Netzbrummen: automatisch erkennen (Default) oder 50/60 Hz fest filtern
+    #[arg(long, value_enum)]
+    pub hum: Option<HumArg>,
+    /// Keinen Brummfilter
+    #[arg(long, conflicts_with = "hum")]
+    pub no_hum: bool,
     /// Hochpass in Hz (Default 70): entfernt Rumpeln und Trittschall. Ab ≈ 100 Hz verlieren tiefe Stimmen Wärme
     #[arg(long, value_name = "HZ")]
     pub highpass: Option<f64>,
@@ -240,6 +264,46 @@ impl From<LoudnessModeArg> for LoudnessMode {
         match m {
             LoudnessModeArg::PerFile => LoudnessMode::PerFile,
             LoudnessModeArg::Album => LoudnessMode::Album,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum HumArg {
+    Auto,
+    #[value(name = "50")]
+    Hz50,
+    #[value(name = "60")]
+    Hz60,
+}
+
+impl From<HumArg> for tiu_audio_leveler_pipeline::HumFrequency {
+    fn from(h: HumArg) -> Self {
+        match h {
+            HumArg::Auto => Self::Auto,
+            HumArg::Hz50 => Self::Hz50,
+            HumArg::Hz60 => Self::Hz60,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum FormatArg {
+    Wav,
+    Flac,
+    Mp3,
+    M4a,
+    Opus,
+}
+
+impl From<FormatArg> for tiu_audio_leveler_pipeline::OutputFormat {
+    fn from(f: FormatArg) -> Self {
+        match f {
+            FormatArg::Wav => Self::Wav,
+            FormatArg::Flac => Self::Flac,
+            FormatArg::Mp3 => Self::Mp3,
+            FormatArg::M4a => Self::M4a,
+            FormatArg::Opus => Self::Opus,
         }
     }
 }

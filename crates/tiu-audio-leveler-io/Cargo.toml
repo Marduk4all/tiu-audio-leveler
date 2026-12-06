@@ -1,6 +1,6 @@
 [package]
 name = "tiu-audio-leveler-io"
-description = "TIU Audio Leveler: WAV and RF64 reading and writing"
+description = "TIU Audio Leveler: WAV/RF64 reading and writing, decoding of other audio formats"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,7 +12,12 @@ categories.workspace = true
 authors.workspace = true
 
 [dependencies]
+lofty = "0.25.5"
+md-5 = "0.10"
+mp3lame-encoder = "0.3.0"
+symphonia = { version = "0.6.1", default-features = false, features = ["aac", "aiff", "alac", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }
 thiserror.workspace = true
+tiu-audio-leveler-opus.workspace = true
 
 [dev-dependencies]
 hound.workspace = true

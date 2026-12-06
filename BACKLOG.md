@@ -1,6 +1,8 @@
 # Backlog: Funktionsumfang in Richtung Auphonic
 
-Stand: 2026-12-05, Ausgangsversion 0.3.0. Status: Planung, nichts davon ist umgesetzt.
+Stand: 2026-12-05, Ausgangsversion 0.3.0. Status: Version 0.4 (A1, A2, A3, A5, B1) auf dem Branch `version-0.4` umgesetzt, noch nicht veröffentlicht; alles andere ist Planung.
+
+**Offen aus 0.4:** Hörtest des Brummfilters an echten Aufnahmen; Release-Bau auf Windows und Linux prüfen (LAME wird aus C-Quellen übersetzt); LGPL-Pflichten vor der Veröffentlichung rechtlich prüfen; Videoeingabe bleibt bei A7.
 
 ## Bewertung
 
@@ -31,11 +33,12 @@ Grundsatz: **herunterladen, entpacken, läuft.** Nutzer sollen für die Kernfunk
 | Bereich | Vorgabe |
 |---|---|
 | Einlesen weiterer Formate, FLAC-Ausgabe, KI-Rauschminderung (A1, A2, B2) | fest eingebaut. Modelllizenz für B2 vorher prüfen. |
-| MP3-Ausgabe (A3) | mitliefern; LGPL-Pflichten von LAME vorher klären |
+| MP3-Ausgabe (A3) | mitliefern (LAME, entschieden am 2026-12-05); LGPL-Pflichten vor Release prüfen |
+| Opus-Ausgabe und -Eingabe (A3) | fest eingebaut (libopus als reine Rust-Übersetzung `unsafe-libopus`, BSD) |
 | AAC-Ausgabe und Video (A3, A7) | optional über ein vorhandenes `ffmpeg`; ohne `ffmpeg` funktioniert alles andere |
 | Transkriptionsmodelle (E1) | nur auf ausdrücklichen Wunsch nachladen |
 
-Für Opus-Ausgabe (A3) ist der Weg noch offen.
+Opus war zunächst über `ffmpeg` entschieden (2026-12-05) und ist seit dem 2026-12-06 fest eingebaut, damit es ohne Installation unter allen Systemen läuft. MPL-2.0 und LGPL-3.0 sind in `deny.toml` zugelassen.
 
 ## Backlog
 
@@ -43,11 +46,11 @@ Für Opus-Ausgabe (A3) ist der Weg noch offen.
 
 | ID | Feature | Prio | Aufwand | Risiko | Hinweise |
 |---|---|---|---|---|---|
-| A1 | Eingabe MP3, M4A/AAC, FLAC, OGG, AIFF | P1 | M | niedrig | `symphonia` (MPL-2.0, steht noch nicht in `deny.toml`). Opus separat prüfen. Seek für Mehrpass nötig. Fest eingebaut. |
-| A2 | Ausgabe FLAC | P1 | S | niedrig | |
-| A3 | Ausgabe MP3, AAC, Opus mit Bitrate und Mono-Downmix | P1 | M | mittel | MP3 mitliefern (LAME, LGPL); AAC über optionales `ffmpeg` (patentbehaftet); Opus offen. |
+| A1 ✅ | Eingabe MP3, M4A/AAC, FLAC, OGG, AIFF | P1 | M | niedrig | `symphonia` (MPL-2.0, steht noch nicht in `deny.toml`). Opus separat prüfen. Seek für Mehrpass nötig. Fest eingebaut. |
+| A2 ✅ | Ausgabe FLAC | P1 | S | niedrig | |
+| A3 ✅ | Ausgabe MP3, AAC, Opus mit Bitrate und Mono-Downmix | P1 | M | mittel | MP3 mitliefern (LAME, LGPL); AAC über optionales `ffmpeg` (patentbehaftet); Opus fest eingebaut. |
 | A4 | Mehrere Ausgabeformate pro Lauf | P2 | S | niedrig | nach A2/A3 |
-| A5 | Metadaten übernehmen und bearbeiten (Titel, Autor, Album, Cover, ID3/Vorbis/MP4) | P1 | M | niedrig | nach A1/A3 |
+| A5 ✅ | Metadaten übernehmen und bearbeiten (Titel, Autor, Album, Cover, ID3/Vorbis/MP4) | P1 | M | niedrig | nach A1/A3 |
 | A6 | BWF `bext`, iXML, Cue-Marker erhalten | P2 | S | niedrig | wichtig für Video und Rundfunk |
 | A7 | Video rein/raus (Tonspur bearbeiten, Bild unverändert kopieren) | P2 | M | niedrig | über optionales, vorhandenes `ffmpeg` |
 | A8 | Überwachter Ordner (Watch Folder) | P3 | S | niedrig | CLI zuerst |
@@ -57,7 +60,7 @@ Für Opus-Ausgabe (A3) ist der Weg noch offen.
 
 | ID | Feature | Prio | Aufwand | Risiko | Hinweise |
 |---|---|---|---|---|---|
-| B1 | Brummfilter 50/60 Hz + Harmonische, automatisch erkannt | P1 | S–M | niedrig | Pre-Chain ist vorbereitet |
+| B1 ✅ | Brummfilter 50/60 Hz + Harmonische, automatisch erkannt | P1 | S–M | niedrig | Pre-Chain ist vorbereitet |
 | B2 | KI-Rauschminderung für wechselnde Geräusche („Dynamic Denoiser“) | P1 | L | mittel | z. B. DeepFilterNet (Rust, MIT/Apache); Modellgröße, Tempo, Determinismus prüfen. Größte Qualitätslücke. |
 | B3 | De-Esser | P1 | S–M | niedrig | |
 | B4 | De-Plosive | P2 | M | mittel | baut auf der Griffgeräusch-Erkennung auf |
@@ -133,11 +136,9 @@ C1 ist P1, kommt aber erst nach den kleineren P1-Punkten, weil Formate und Klang
 
 ## Vor der Umsetzung zu klären
 
-1. **Zielgruppe:** eher eine gemischte Datei (dann B vor C) oder getrennte Sprecherspuren (dann C früh)?
+1. **Zielgruppe** (vor 0.6): eher eine gemischte Datei (dann B vor C) oder getrennte Sprecherspuren (dann C früh)?
 2. **KI-Modelle:** größeres Programm und eventuell nicht bitgenau gleiche Ergebnisse (B2, E1) in Ordnung?
-3. **Lizenzen:** MPL-2.0 (A1) und LGPL für LAME (A3) zusätzlich zulassen? `deny.toml` erlaubt bisher nur permissive Lizenzen.
-4. **Opus-Ausgabe:** mitliefern (C-Bibliothek) oder über `ffmpeg` (A3)?
-5. **Architektur:** Mehrspur und Schneiden ändern Grundannahmen der Pipeline. Vor C1 und D1 je eine kurze Entwurfsphase.
+3. **Architektur:** Mehrspur und Schneiden ändern Grundannahmen der Pipeline. Vor C1 und D1 je eine kurze Entwurfsphase.
 
 Vor B2, B5, B6 und D4 lohnt sich ein Prototyp von wenigen Tagen mit Hörtest an echten Aufnahmen.
 

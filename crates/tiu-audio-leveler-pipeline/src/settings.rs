@@ -3,10 +3,12 @@
 //! Unbekannte Schlüssel sind ein Fehler, damit Tippfehler in Presets auffallen.
 
 use serde::{Deserialize, Serialize};
+use tiu_audio_leveler_io::{Encoding, ffmpeg_available};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
+    pub hum: HumSettings,
     pub highpass: HighpassSettings,
     pub denoise: DenoiseSettings,
     pub knock: KnockSettings,
@@ -16,6 +18,47 @@ pub struct Settings {
     pub loudness: LoudnessSettings,
     pub limiter: LimiterSettings,
     pub output: OutputSettings,
+}
+
+/// Netzbrummen: schmale Kerbfilter auf 50/60 Hz und Harmonische, vor dem Hochpass.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct HumSettings {
+    pub enabled: bool,
+    pub frequency: HumFrequency,
+    /// Breite jeder Kerbe bei −3 dB.
+    pub bandwidth_hz: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HumFrequency {
+    /// Nur filtern, wenn Brummen erkannt wird.
+    Auto,
+    #[serde(rename = "50")]
+    Hz50,
+    #[serde(rename = "60")]
+    Hz60,
+}
+
+impl HumFrequency {
+    pub fn forced_hz(self) -> Option<u32> {
+        match self {
+            HumFrequency::Auto => None,
+            HumFrequency::Hz50 => Some(50),
+            HumFrequency::Hz60 => Some(60),
+        }
+    }
+}
+
+impl Default for HumSettings {
+    fn default() -> Self {
+        HumSettings {
+            enabled: true,
+            frequency: HumFrequency::Auto,
+            bandwidth_hz: 2.0,
+        }
+    }
 }
 
 /// Hochpass vor allen anderen Stufen (Rumpeln, Trittschall).
@@ -334,8 +377,74 @@ pub enum DitherMode {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct OutputSettings {
+    pub format: OutputFormat,
+    /// Bitrate verlustbehafteter Formate in kbit/s.
+    pub bitrate_kbps: u32,
+    /// Stereo vor der Bearbeitung auf Mono mischen.
+    pub mono: bool,
+    /// Nur WAV und FLAC.
     pub bit_depth: BitDepth,
     pub dither: DitherMode,
+}
+
+/// Zulässige Bitraten in kbit/s.
+pub const BITRATES: [u32; 7] = [64, 96, 128, 160, 192, 256, 320];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OutputFormat {
+    Wav,
+    Flac,
+    Mp3,
+    /// AAC in M4A (braucht `ffmpeg`).
+    M4a,
+    /// Opus in Ogg (eingebaut).
+    Opus,
+}
+
+impl OutputFormat {
+    pub fn extension(self) -> &'static str {
+        match self {
+            OutputFormat::Wav => "wav",
+            OutputFormat::Flac => "flac",
+            OutputFormat::Mp3 => "mp3",
+            OutputFormat::M4a => "m4a",
+            OutputFormat::Opus => "opus",
+        }
+    }
+
+    /// Verlustbehaftet, also mit Bitrate.
+    pub fn is_lossy(self) -> bool {
+        matches!(
+            self,
+            OutputFormat::Mp3 | OutputFormat::M4a | OutputFormat::Opus
+        )
+    }
+}
+
+impl OutputSettings {
+    /// Nachträgliche Wandlung der gerenderten WAV-Datei, falls nötig.
+    pub fn encoding(&self) -> Option<Encoding> {
+        let kbps = self.bitrate_kbps;
+        match self.format {
+            OutputFormat::Wav => None,
+            OutputFormat::Flac => Some(Encoding::Flac),
+            OutputFormat::Mp3 => Some(Encoding::Mp3 { kbps }),
+            OutputFormat::M4a => Some(Encoding::M4a { kbps }),
+            OutputFormat::Opus => Some(Encoding::Opus { kbps }),
+        }
+    }
+
+    /// Fehlermeldung, wenn das Format hier nicht erzeugt werden kann.
+    pub fn check_available(&self) -> std::result::Result<(), String> {
+        match self.encoding() {
+            Some(e) if e.needs_ffmpeg() && !ffmpeg_available() => Err(format!(
+                "Ausgabeformat {} braucht ein installiertes ffmpeg; WAV, FLAC, MP3 und Opus gehen ohne",
+                self.format.extension()
+            )),
+            _ => Ok(()),
+        }
+    }
 }
 
 impl Default for Settings {
@@ -369,6 +478,9 @@ impl Default for LimiterSettings {
 impl Default for OutputSettings {
     fn default() -> Self {
         OutputSettings {
+            format: OutputFormat::Wav,
+            bitrate_kbps: 192,
+            mono: false,
             bit_depth: BitDepth::Same,
             dither: DitherMode::Auto,
         }
@@ -418,6 +530,7 @@ impl Settings {
             _ => return None,
         };
         let mut s = Settings {
+            hum: HumSettings::default(),
             highpass: HighpassSettings::default(),
             denoise: DenoiseSettings::default(),
             knock: KnockSettings::default(),
@@ -530,6 +643,9 @@ impl Settings {
 
     /// Prüft Wertebereiche. Gibt eine Fehlermeldung für den Anwender zurück.
     pub fn validate(&self) -> std::result::Result<(), String> {
+        if !(0.5..=10.0).contains(&self.hum.bandwidth_hz) {
+            return Err("hum.bandwidth_hz muss zwischen 0,5 und 10 Hz liegen".into());
+        }
         let h = &self.highpass;
         if !(20.0..=200.0).contains(&h.frequency_hz) {
             return Err("highpass.frequency_hz muss zwischen 20 und 200 Hz liegen".into());
@@ -628,6 +744,9 @@ impl Settings {
                 "loudness.target_lufs = {} liegt außerhalb von −70 … −5 LUFS",
                 l.target_lufs
             ));
+        }
+        if !BITRATES.contains(&self.output.bitrate_kbps) {
+            return Err("output.bitrate_kbps: 64, 96, 128, 160, 192, 256 oder 320".into());
         }
         let m = &self.limiter;
         if !(-20.0..=0.0).contains(&m.ceiling_dbtp) {

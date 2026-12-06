@@ -13,8 +13,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tiu_audio_leveler_cli::summary::{FileOutcome, JsonMeta, Status, annotate_preset, write_json};
 use tiu_audio_leveler_pipeline::{
-    CancelToken, LoudnessMode, PARAM_GROUPS, PARAMS, PRESET_NAMES, ParamKind, ParamSpec, Pass,
-    ProgressSink, Settings, lookup, settings_table,
+    CancelToken, LoudnessMode, Metadata, PARAM_GROUPS, PARAMS, PRESET_NAMES, ParamKind, ParamSpec,
+    Pass, ProgressSink, Settings, lookup, param, settings_table,
 };
 use tiu_audio_leveler_playback::{Clip, Player, Source};
 
@@ -185,6 +185,8 @@ pub struct App {
     recursive: bool,
     wav_count: Result<usize, String>,
     settings: Settings,
+    /// Vorgaben für Titel, Autor, Cover usw. (leer = aus der Eingabe).
+    metadata: Metadata,
     /// Grundlage für „Zurücksetzen“ (eingebautes Preset oder geladene Datei).
     base: Settings,
     preset_label: String,
@@ -194,7 +196,7 @@ pub struct App {
     message: Option<(bool, String)>,
     /// Offene Rückfrage: diese Zieldateien existieren schon.
     confirm: Option<Vec<PathBuf>>,
-    /// WAV-Dateien der Eingaben (Auswahl für die Vorschau).
+    /// Audiodateien der Eingaben (Auswahl für die Vorschau).
     preview_files: Vec<PathBuf>,
     preview_file: Option<PathBuf>,
     preview: Option<Preview>,
@@ -232,6 +234,7 @@ impl App {
             wav_count: Ok(0),
             base: settings.clone(),
             settings,
+            metadata: Metadata::default(),
             preset_label: "podcast-stereo".into(),
             jobs: default_jobs(),
             running: None,
@@ -393,6 +396,7 @@ impl App {
             settings: self.settings.clone(),
             preset_label: self.preset_label.clone(),
             jobs: self.jobs,
+            metadata: self.metadata.clone(),
         }
     }
 
@@ -487,7 +491,7 @@ impl App {
                 .button(l.t("Dateien hinzufügen…", "Add files…"))
                 .clicked()
                 && let Some(files) = rfd::FileDialog::new()
-                    .add_filter("WAV", &["wav", "WAV"])
+                    .add_filter("Audio", &tiu_audio_leveler_io::INPUT_EXTENSIONS)
                     .pick_files()
             {
                 self.add_inputs(files);
@@ -550,14 +554,70 @@ impl App {
             self.recount();
         }
         match &self.wav_count {
-            Ok(0) => ui.label(egui::RichText::new(l.t("0 WAV-Dateien", "0 WAV files")).weak()),
+            Ok(0) => ui.label(egui::RichText::new(l.t("0 Audiodateien", "0 audio files")).weak()),
             Ok(n) => ui.label(
-                egui::RichText::new(format!("{n} {}", l.t("WAV-Datei(en)", "WAV file(s)")))
+                egui::RichText::new(format!("{n} {}", l.t("Audiodatei(en)", "audio file(s)")))
                     .strong()
                     .color(theme::TEAL),
             ),
             Err(e) => ui.colored_label(theme::ERROR, e),
         };
+    }
+
+    /// Titel, Autor, Cover: gelten für alle Dateien des Exports.
+    fn ui_metadata(&mut self, ui: &mut egui::Ui) {
+        let l = self.lang;
+        egui::CollapsingHeader::new(l.t("Metadaten", "Metadata"))
+            .id_salt("metadata")
+            .show(ui, |ui| {
+                ui.label(
+                    egui::RichText::new(l.t(
+                        "Leere Felder werden aus der Eingabedatei übernommen. Ausgefüllte gelten für alle Dateien.",
+                        "Empty fields are taken from the input file. Filled ones apply to all files.",
+                    ))
+                    .weak(),
+                );
+                egui::Grid::new("metadata-grid").num_columns(2).show(ui, |ui| {
+                    for (name, de, en) in [
+                        ("title", "Titel", "Title"),
+                        ("artist", "Autor", "Artist"),
+                        ("album", "Album / Sendung", "Album / show"),
+                        ("genre", "Genre", "Genre"),
+                        ("date", "Datum", "Date"),
+                        ("comment", "Kommentar", "Comment"),
+                    ] {
+                        let label = ui.label(l.t(de, en));
+                        let mut value = self.metadata.get(name).unwrap_or_default().to_string();
+                        if ui
+                            .text_edit_singleline(&mut value)
+                            .labelled_by(label.id)
+                            .changed()
+                            && let Err(e) = self.metadata.set(name, &value)
+                        {
+                            self.message = Some((true, e));
+                        }
+                        ui.end_row();
+                    }
+                });
+                ui.horizontal(|ui| {
+                    if ui.button(l.t("Cover wählen…", "Choose cover…")).clicked()
+                        && let Some(path) = rfd::FileDialog::new()
+                            .add_filter("JPEG / PNG", &["jpg", "jpeg", "png"])
+                            .pick_file()
+                        && let Err(e) = self.metadata.set_cover(&path)
+                    {
+                        self.message = Some((true, e));
+                    }
+                    if self.metadata.has_cover() {
+                        ui.label(l.t("Cover gewählt", "Cover selected"));
+                    }
+                    if !self.metadata.is_empty()
+                        && ui.button(l.t("Zurücksetzen", "Reset")).clicked()
+                    {
+                        self.metadata = Metadata::default();
+                    }
+                });
+            });
     }
 
     /// Rückfrage, wenn Zieldateien schon existieren.
@@ -769,6 +829,45 @@ impl App {
         }
     }
 
+    /// Format, Bitrate und Mono direkt neben „Exportieren“: Die Ausgabe-
+    /// Einstellungen stehen auch unter „Ausgabe“, sind aber zugeklappt.
+    fn ui_output(&mut self, ui: &mut egui::Ui) {
+        let l = self.lang;
+        let table = settings_table(&self.settings);
+        let lossy = self.settings.output.format.is_lossy();
+        let mut changes: Vec<(&'static str, toml::Value)> = Vec::new();
+        ui.horizontal_wrapped(|ui| {
+            for key in ["output.format", "output.bitrate_kbps", "output.mono"] {
+                if key == "output.bitrate_kbps" && !lossy {
+                    continue;
+                }
+                let (Some(p), Some(v)) = (param(key), lookup(&table, key)) else {
+                    continue;
+                };
+                let (label, help) = l.param(p);
+                let name = ui.label(label).on_hover_text(help);
+                if let Some(nv) = param_widget(ui, l, p, v, name.id) {
+                    changes.push((p.key, nv));
+                }
+                ui.add_space(10.0);
+            }
+        });
+        if self.settings.output.check_available().is_err() {
+            ui.colored_label(
+                theme::ERROR,
+                l.t(
+                    "AAC braucht ein installiertes ffmpeg (nicht gefunden). Bitte ein anderes Format wählen oder ffmpeg installieren.",
+                    "AAC needs an installed ffmpeg (not found). Choose another format or install ffmpeg.",
+                ),
+            );
+        }
+        for (k, v) in changes {
+            if let Err(e) = self.settings.set_value(k, v) {
+                self.message = Some((true, e));
+            }
+        }
+    }
+
     fn ui_run(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let l = self.lang;
         if let Some(r) = &self.running {
@@ -834,6 +933,7 @@ impl App {
             }
         } else {
             let ok = self.settings.validate().is_ok() && matches!(self.wav_count, Ok(n) if n > 0);
+            self.ui_output(ui);
             ui.horizontal_wrapped(|ui| {
                 let enabled = ok && self.confirm.is_none();
                 let label = egui::RichText::new(l.t("▶ Exportieren", "▶ Export"))
@@ -852,13 +952,14 @@ impl App {
                             .corner_radius(egui::CornerRadius::same(8)),
                     )
                     .on_hover_text(format!(
-                        "{}: Name{}{}.wav",
+                        "{}: Name{}{}.{}",
                         l.t(
                             "Schreibt neben jede Originaldatei",
                             "Writes next to each original file"
                         ),
                         job::SUFFIX,
-                        self.preset_label
+                        self.preset_label,
+                        self.settings.output.format.extension()
                     ))
                     .clicked()
                 {
@@ -871,8 +972,8 @@ impl App {
                 let (text, color) = match &self.finished {
                     _ if !ok => (
                         l.t(
-                            "Status: bereit, sobald WAV-Dateien hinzugefügt sind",
-                            "Status: ready once WAV files are added",
+                            "Status: bereit, sobald Audiodateien hinzugefügt sind",
+                            "Status: ready once audio files are added",
                         )
                         .to_string(),
                         weak,
@@ -917,8 +1018,8 @@ impl App {
         if self.preview_files.is_empty() {
             ui.label(
                 egui::RichText::new(l.t(
-                    "Füge zuerst WAV-Dateien hinzu, dann lässt sich eine davon vorab anhören.",
-                    "Add WAV files first, then you can listen to one of them before exporting.",
+                    "Füge zuerst Audiodateien hinzu, dann lässt sich eine davon vorab anhören.",
+                    "Add audio files first, then you can listen to one of them before exporting.",
                 ))
                 .weak(),
             );
@@ -1179,6 +1280,21 @@ impl App {
             ));
         }
         result_table(ui, l, &f.outcome.files);
+        for o in &f.outcome.files {
+            if let Status::Ok { report } = &o.status
+                && let Some(s) = &report.sync_check
+            {
+                let color = if s.ok || s.points.is_empty() {
+                    ui.visuals().weak_text_color()
+                } else {
+                    theme::ERROR
+                };
+                ui.label(
+                    egui::RichText::new(format!("{}: {}", o.display, s.summary(l == Lang::En)))
+                        .color(color),
+                );
+            }
+        }
         let notes = notes(l, &f.outcome);
         if !notes.is_empty() {
             egui::CollapsingHeader::new(format!("{} ({})", l.t("Hinweise", "Notes"), notes.len()))
@@ -1286,7 +1402,22 @@ fn param_widget(
                 .selected_text(text)
                 .show_ui(ui, |ui| {
                     for (k, label) in options {
-                        if ui.selectable_label(cur == *k, l.choice(label)).clicked() && cur != *k {
+                        // AAC läuft über ein installiertes ffmpeg.
+                        let missing = *k == "m4a" && !tiu_audio_leveler_io::ffmpeg_available();
+                        let text = if missing {
+                            format!(
+                                "{} – {}",
+                                l.choice(label),
+                                l.t("ffmpeg fehlt", "ffmpeg missing")
+                            )
+                        } else {
+                            l.choice(label).to_string()
+                        };
+                        let clicked = ui
+                            .add_enabled_ui(!missing, |ui| ui.selectable_label(cur == *k, text))
+                            .inner
+                            .clicked();
+                        if clicked && cur != *k {
                             out = Some((*k).into());
                         }
                     }
@@ -1638,6 +1769,7 @@ impl eframe::App for App {
                 ui.add_enabled_ui(!busy, |ui| {
                     section(ui, "1", l.t("Eingabe", "Input"));
                     self.ui_input(ui);
+                    self.ui_metadata(ui);
                     ui.separator();
                     section(ui, "2", l.t("Einstellungen", "Settings"));
                     self.ui_presets(ui);

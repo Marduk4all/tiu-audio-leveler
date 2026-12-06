@@ -211,6 +211,7 @@ fn json_reports_validate_against_schema() {
             "--bit-depth",
             "32f",
         ],
+        vec!["--overwrite", "--format", "flac"],
     ]
     .into_iter()
     .enumerate()
@@ -252,6 +253,14 @@ fn json_reports_validate_against_schema() {
         if k == 1 {
             assert_eq!(rep["album"]["files"], 2);
         }
+        // Mit Encoder prüft das Programm die fertige Datei und meldet das Ergebnis.
+        let checked = rep["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|f| f["report"]["sync_check"].as_object())
+            .count();
+        assert_eq!(checked > 0, k == 3, "Lauf {k}");
     }
 
     let json = dir.join("analyze.json");

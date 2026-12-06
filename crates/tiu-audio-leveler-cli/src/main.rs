@@ -15,13 +15,27 @@ use tiu_audio_leveler_cli::summary::{
     self, FileOutcome, JsonMeta, print_album, print_summary, write_json,
 };
 use tiu_audio_leveler_pipeline::{
-    CancelToken, JobOptions, NoProgress, PRESET_NAMES, ProgressSink, Settings, analyze_file,
-    learn_profile, load_profile, preset_description, run_batch, save_profile,
+    CancelToken, JobOptions, Metadata, NoProgress, PRESET_NAMES, ProgressSink, Settings,
+    analyze_file, learn_profile, load_profile, preset_description, run_batch, save_profile,
 };
 
 const EXIT_FAILURES: u8 = 1;
 const EXIT_USAGE: u8 = 2;
 const EXIT_CANCELLED: u8 = 130;
+
+fn metadata_from(assignments: &[String], cover: Option<&std::path::Path>) -> Result<Metadata> {
+    let mut m = Metadata::default();
+    for a in assignments {
+        let (name, value) = a
+            .split_once('=')
+            .with_context(|| format!("--meta {a}: erwartet FELD=WERT"))?;
+        m.set(name.trim(), value).map_err(anyhow::Error::msg)?;
+    }
+    if let Some(c) = cover {
+        m.set_cover(c).map_err(anyhow::Error::msg)?;
+    }
+    Ok(m)
+}
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
@@ -207,6 +221,22 @@ fn cmd_process(a: ProcessArgs, quiet: bool) -> Result<u8> {
     if a.no_leveler {
         settings.leveler.enabled = false;
     }
+    if let Some(f) = a.format {
+        settings.output.format = f.into();
+    }
+    if let Some(b) = a.bitrate {
+        settings.output.bitrate_kbps = b;
+    }
+    if a.mono {
+        settings.output.mono = true;
+    }
+    if let Some(h) = a.hum {
+        settings.hum.enabled = true;
+        settings.hum.frequency = h.into();
+    }
+    if a.no_hum {
+        settings.hum.enabled = false;
+    }
     if let Some(h) = a.highpass {
         settings.highpass.enabled = true;
         settings.highpass.frequency_hz = h;
@@ -263,15 +293,22 @@ fn cmd_process(a: ProcessArgs, quiet: bool) -> Result<u8> {
         noise_profile,
         save_profile_dir: a.save_profiles.clone(),
         export_delta: a.export_delta,
+        metadata: metadata_from(a.meta.as_slice(), a.cover.as_deref())?,
+        drop_input_metadata: a.no_metadata,
     };
 
     let files = collect_inputs(&a.inputs, a.recursive)?;
     let preset_label = std::path::Path::new(&a.preset)
         .file_stem()
         .map_or(a.preset.clone(), |s| s.to_string_lossy().into_owned());
+    settings
+        .output
+        .check_available()
+        .map_err(anyhow::Error::msg)?;
     let plan = plan_outputs(
         files,
         &a.output_dir,
+        settings.output.format,
         &a.naming,
         &preset_label,
         settings.loudness.target_lufs,

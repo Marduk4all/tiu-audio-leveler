@@ -21,6 +21,7 @@ tiu-audio-leveler-pipeline = { path = "crates/tiu-audio-leveler-pipeline" }
 tiu-audio-leveler-testkit = { path = "crates/tiu-audio-leveler-testkit" }
 tiu-audio-leveler-cli = { path = "crates/tiu-audio-leveler-cli" }
 tiu-audio-leveler-playback = { path = "crates/tiu-audio-leveler-playback" }
+tiu-audio-leveler-opus = { path = "crates/tiu-audio-leveler-opus" }
 
 ebur128 = "0.1.11"
 realfft = "3.5"

@@ -44,6 +44,7 @@ fn demo_files(dir: &Path) -> Vec<PathBuf> {
     let _ = std::fs::remove_file(tiu_audio_leveler_gui::job::output_path(
         &conv,
         "podcast-stereo",
+        tiu_audio_leveler_pipeline::OutputFormat::Wav,
     ));
     v.push(conv);
     for (name, level, seed) in [("interview.wav", -26.0, 3), ("episode-01.wav", -33.0, 7)] {
@@ -58,6 +59,7 @@ fn demo_files(dir: &Path) -> Vec<PathBuf> {
         let _ = std::fs::remove_file(tiu_audio_leveler_gui::job::output_path(
             &p,
             "podcast-stereo",
+            tiu_audio_leveler_pipeline::OutputFormat::Wav,
         ));
         v.push(p);
     }
@@ -111,6 +113,10 @@ fn main() {
 
         // Leveler wieder zu, Vorschau des Gesprächs berechnen.
         h.get_by_label("Leveler").click();
+        steps(&mut h, 8);
+        // Erst in den sichtbaren Bereich holen, sonst trifft der Klick nicht.
+        h.get_by_label(lang.t("Vorschau berechnen", "Calculate preview"))
+            .scroll_to_me();
         steps(&mut h, 8);
         h.get_by_label(lang.t("Vorschau berechnen", "Calculate preview"))
             .click();
