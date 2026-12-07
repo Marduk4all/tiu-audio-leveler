@@ -4222,7 +4222,7 @@ dependencies = [
 
 [[package]]
 name = "tiu-audio-leveler-analysis"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ebur128",
  "serde",
@@ -4233,7 +4233,7 @@ dependencies = [
 
 [[package]]
 name = "tiu-audio-leveler-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -4250,14 +4250,14 @@ dependencies = [
 
 [[package]]
 name = "tiu-audio-leveler-dsp"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "realfft",
 ]
 
 [[package]]
 name = "tiu-audio-leveler-gui"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "eframe",
@@ -4274,7 +4274,7 @@ dependencies = [
 
 [[package]]
 name = "tiu-audio-leveler-io"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "hound",
  "lofty",
@@ -4287,7 +4287,7 @@ dependencies = [
 
 [[package]]
 name = "tiu-audio-leveler-opus"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "thiserror 2.0.21",
  "unsafe-libopus",
@@ -4295,7 +4295,7 @@ dependencies = [
 
 [[package]]
 name = "tiu-audio-leveler-pipeline"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "rayon",
  "realfft",
@@ -4311,14 +4311,14 @@ dependencies = [
 
 [[package]]
 name = "tiu-audio-leveler-playback"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "tiu-audio-leveler-io",
 ]
 
 [[package]]
 name = "tiu-audio-leveler-testkit"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "tiu-audio-leveler-io",
 ]
