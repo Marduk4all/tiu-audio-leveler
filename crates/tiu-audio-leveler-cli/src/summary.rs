@@ -374,6 +374,14 @@ const PRESET_COMMENTS: &[(&str, &str)] = &[
         "compressor.threshold_above_ref_db",
         "Schwelle über dem Sprachpegel der Datei",
     ),
+    (
+        "deesser.enabled",
+        "De-Esser: Zischlaute dämpfen (aus = unverändert)",
+    ),
+    (
+        "deesser.frequency_hz",
+        "Mitte des Zischlaut-Bands, 4–10 kHz",
+    ),
     ("loudness.target_lufs", "Ziel-Lautheit"),
     (
         "loudness.mode",

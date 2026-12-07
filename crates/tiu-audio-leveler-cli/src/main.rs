@@ -261,6 +261,16 @@ fn cmd_process(a: ProcessArgs, quiet: bool) -> Result<u8> {
     if a.no_compression {
         settings.compressor.enabled = false;
     }
+    if let Some(d) = a.deesser {
+        if !(0.0..=12.0).contains(&d) {
+            bail!("--deesser muss zwischen 0 und 12 dB liegen");
+        }
+        settings.deesser.enabled = true;
+        settings.deesser.max_reduction_db = d;
+    }
+    if a.no_deesser {
+        settings.deesser.enabled = false;
+    }
     if let Some(f) = a.pause_floor {
         settings.gate.enabled = true;
         settings.gate.floor_dbfs = f;

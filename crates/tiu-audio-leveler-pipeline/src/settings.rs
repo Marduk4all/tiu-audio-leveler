@@ -15,6 +15,7 @@ pub struct Settings {
     pub leveler: LevelerSettings,
     pub gate: GateSettings,
     pub compressor: CompressorSettings,
+    pub deesser: DeesserSettings,
     pub loudness: LoudnessSettings,
     pub limiter: LimiterSettings,
     pub output: OutputSettings,
@@ -176,6 +177,37 @@ impl CompressorSettings {
     /// Wirkt der Kompressor überhaupt? (`amount = 0` ⇒ bitidentisch zum Bypass.)
     pub fn active(&self) -> bool {
         self.enabled && self.amount > 0.0
+    }
+}
+
+/// De-Esser: dämpft Zischlaute (S, Sch, Z) dynamisch, nach dem Kompressor.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DeesserSettings {
+    pub enabled: bool,
+    /// Mittenfrequenz des Zischlaut-Bands.
+    pub frequency_hz: f64,
+    /// Schwelle: Pegel des Bands relativ zum Gesamtpegel (dB, −20 bis 0).
+    pub threshold_db: f64,
+    /// Größte Absenkung im Band in dB.
+    pub max_reduction_db: f64,
+}
+
+impl Default for DeesserSettings {
+    fn default() -> Self {
+        DeesserSettings {
+            enabled: false,
+            frequency_hz: 6500.0,
+            threshold_db: -8.0,
+            max_reduction_db: 6.0,
+        }
+    }
+}
+
+impl DeesserSettings {
+    /// Wirkt der De-Esser überhaupt?
+    pub fn active(&self) -> bool {
+        self.enabled && self.max_reduction_db > 0.0
     }
 }
 
@@ -549,6 +581,7 @@ impl Settings {
             leveler: LevelerSettings::default(),
             gate: GateSettings::default(),
             compressor: CompressorSettings::default(),
+            deesser: DeesserSettings::default(),
             loudness: LoudnessSettings {
                 target_lufs: target,
                 ..LoudnessSettings::default()
@@ -698,6 +731,16 @@ impl Settings {
         }
         if !(0.5..=50.0).contains(&c.attack_ms) || !(20.0..=1000.0).contains(&c.release_ms) {
             return Err("compressor: attack_ms 0,5–50, release_ms 20–1000".into());
+        }
+        let e = &self.deesser;
+        if !(4000.0..=10000.0).contains(&e.frequency_hz) {
+            return Err("deesser.frequency_hz muss zwischen 4000 und 10000 Hz liegen".into());
+        }
+        if !(-20.0..=0.0).contains(&e.threshold_db) {
+            return Err("deesser.threshold_db muss zwischen −20 und 0 dB liegen".into());
+        }
+        if !(0.0..=12.0).contains(&e.max_reduction_db) {
+            return Err("deesser.max_reduction_db muss zwischen 0 und 12 dB liegen".into());
         }
         let d = &self.denoise;
         if !(0.0..=40.0).contains(&d.reduction_db) {

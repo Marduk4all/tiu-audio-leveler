@@ -6,7 +6,7 @@ TIU Audio Leveler (Oberfläche) bzw. `tiu-audio-leveler` (Kommandozeile) bearbei
 
 ```
 Brummfilter → Hochpass → Rauschreduktion + Knackser-Absenkung → Leveler (+ Pausen-Absenkung)
-         → Kompressor → Loudness-Normalisierung → True-Peak-Limiter → Ausgabe
+         → Kompressor → De-Esser → Loudness-Normalisierung → True-Peak-Limiter → Ausgabe
 ```
 
 - **Brummfilter:** Erkennt Netzbrummen (50 oder 60 Hz samt Harmonischen) und entfernt es mit schmalen Kerbfiltern. Ohne erkanntes Brummen bleibt das Signal unverändert.
@@ -16,6 +16,7 @@ Brummfilter → Hochpass → Rauschreduktion + Knackser-Absenkung → Leveler (+
 - **Leveler:** Gleicht unterschiedlich laute Sprecher und Phrasen an. Die Gain-Wechsel liegen in den Pausen, Pausen werden nicht angehoben.
 - **Pausen-Absenkung** (optional, Default aus): Senkt Sprechpausen auf einen Zielpegel ab.
 - **Kompressor:** Fängt kurze laute Stellen (Lachen, Ausrufe) sanft ab, bevor der Limiter hart begrenzen muss.
+- **De-Esser** (optional, standardmäßig aus): Dämpft scharfe Zischlaute (S, Sch, Z) in einem schmalen Band. Er greift nur ein, wenn das Band deutlich lauter ist als der Rest des Signals; Stimme und Vokale bleiben unberührt.
 - **Normalisierung:** Bringt die integrierte Lautheit (ITU-R BS.1770-4 / EBU R128) auf das Ziel, pro Datei oder als Album.
 - **True-Peak-Limiter:** Hält die Obergrenze mit 8-fachem Oversampling ein (Default −1 dBTP).
 
@@ -141,7 +142,8 @@ Eingaben können einzelne Audiodateien und Ordner sein (Formate: Abschnitt 9). M
 | `--knock-reduction <dB>` | Absenkung der Tiefen in Knacksern (Default 15; 0 = nur erkennen) |
 | `--compression <0–100>` | Kompressor in Prozent (Default 40) |
 | `--pause-floor <dBFS>` | Pausen-Absenkung einschalten, Zielpegel der Pausen, z. B. `-60` |
-| `--no-denoise`, `--no-leveler`, `--no-normalize`, `--no-limiter`, `--no-highpass`, `--no-knock`, `--no-compression`, `--no-pause-floor` | einzelne Stufen abschalten |
+| `--deesser <dB>`, `--no-deesser` | De-Esser an mit dieser größten Absenkung (0–12 dB, z. B. 6) oder aus (Default) |
+| `--no-denoise`, `--no-leveler`, `--no-normalize`, `--no-limiter`, `--no-highpass`, `--no-knock`, `--no-compression`, `--no-pause-floor`, `--no-deesser` | einzelne Stufen abschalten |
 | `--set <SCHLÜSSEL=WERT>` | beliebige Einstellung überschreiben, mehrfach möglich, siehe Abschnitt 5 |
 | `--naming "<muster>"` | Dateiname der Ausgabe; Platzhalter `{stem}`, `{ext}`, `{preset}`, `{lufs}` |
 | `--overwrite` / `--skip-existing` | vorhandene Zieldateien ersetzen bzw. überspringen (ohne beides: Abbruch) |
@@ -230,6 +232,7 @@ Was tatsächlich angewendet wurde, steht im Report. Absolut gemeint sind nur Zie
 | `--reduction-db` | 12 dB | 15 dB | Weniger Rauschen. Ab etwa 15–18 dB drohen „blubbernde“ Artefakte. |
 | `--leveler-strength` | 130 % | 130 % | Gleicht auch starke Abstandswechsel (1 m ↔ 5 cm) aus; leise Stellen landen etwas über den lauten. 100 % = gleich laut, 60 % natürlicher und lebendiger, aber Pegelunterschiede bleiben hörbar. |
 | `--compression` | 40 % (1,5:1) | 60 % (2:1) | Laute Stellen dichter. Zu hoch klingt gepresst. |
+| `--deesser` | aus | aus | Zischlaute dämpfen; 4–8 dB klingen natürlich, mehr lispelt schnell. Frequenz: `--set deesser.frequency_hz=7500` für höhere Stimmen. |
 | `--pause-floor` | aus | −60 dBFS | Pausen fast still. Kann an Pausengrenzen „atmen“. |
 | `--loudness-mode` | per-file | per-file | `album` nur für Folgen einer Produktion. |
 
@@ -326,6 +329,10 @@ tiu-audio-leveler process a.wav -o fertig/ --set denoise.reduction_db=15 --set l
 | `compressor.threshold_above_ref_db` | 8 | 0–20 | Schwelle über dem Sprachpegel der Datei |
 | `compressor.attack_ms` | 5 | 0,5–50 | Ansprechzeit |
 | `compressor.release_ms` | 150 | 20–1000 | Rückstellzeit |
+| `deesser.enabled` | `false` | | De-Esser an/aus |
+| `deesser.frequency_hz` | 6500 | 4000–10000 | Mitte des Zischlaut-Bands (tiefer für Männer-, höher für Frauenstimmen) |
+| `deesser.threshold_db` | −8 | −20–0 | Pegel des Bands relativ zum Gesamtpegel, ab dem abgesenkt wird |
+| `deesser.max_reduction_db` | 6 | 0–12 | größte Absenkung im Band (dB) |
 | `loudness.enabled` | `true` | | Normalisierung an/aus |
 | `loudness.target_lufs` | −16 | −70 bis −5 | Ziel-Lautheit |
 | `loudness.mode` | `per-file` | `per-file`, `album` | siehe Abschnitt 6 |

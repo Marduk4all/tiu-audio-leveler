@@ -74,6 +74,7 @@ fn group_en(de: &str) -> Option<&'static str> {
         "Leveler" => "Leveler",
         "Pausen-Absenkung" => "Pause gate",
         "Kompressor" => "Compressor",
+        "De-Esser" => "De-esser",
         "Lautheit" => "Loudness",
         "Limiter" => "Limiter",
         "Ausgabe" => "Output",
@@ -274,6 +275,22 @@ fn param_en(key: &str) -> Option<(&'static str, &'static str)> {
         "compressor.release_ms" => (
             "Release",
             "How fast it lets go again. Shorter = livelier, but risk of pumping.",
+        ),
+        "deesser.enabled" => (
+            "De-esser on",
+            "Tames harsh sibilants (S, Sh, Z) without touching the rest of the voice.",
+        ),
+        "deesser.frequency_hz" => (
+            "Frequency",
+            "Center of the sibilance band. Male voices more like 5–6 kHz, female voices 7–8 kHz.",
+        ),
+        "deesser.threshold_db" => (
+            "Threshold",
+            "Band level relative to the overall level above which it is reduced. Lower = acts earlier and more often.",
+        ),
+        "deesser.max_reduction_db" => (
+            "Maximum reduction",
+            "Upper limit of the reduction in the band. 4–8 dB sounds natural, more quickly causes a lisp.",
         ),
         "loudness.enabled" => (
             "Normalize",

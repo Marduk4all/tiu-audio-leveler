@@ -81,7 +81,7 @@ Es gibt das Programm als **Desktop-App** (macOS, Windows, Linux) und als **Komma
 | **Metadaten** | Titel, Autor, Album, Cover usw. werden übernommen und lassen sich ändern. |
 | **Brummfilter** | Erkennt 50/60-Hz-Netzbrummen und entfernt es mit schmalen Filtern. |
 
-**Verarbeitungskette:** Brummfilter → Hochpass → Rauschreduktion + Knackser-Absenkung → Leveler (+ Pausen-Absenkung) → Kompressor → Lautheitsnormalisierung → True-Peak-Limiter.
+**Verarbeitungskette:** Brummfilter → Hochpass → Rauschreduktion + Knackser-Absenkung → Leveler (+ Pausen-Absenkung) → Kompressor → De-Esser (optional) → Lautheitsnormalisierung → True-Peak-Limiter.
 
 ### Lautheitsziele im Überblick
 

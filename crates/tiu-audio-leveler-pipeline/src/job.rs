@@ -14,8 +14,8 @@ use crate::leveler_stage::LevelerStage;
 use crate::noise::{NoisePlan, plan_noise, save_profile};
 use crate::progress::{CancelToken, Pass, ProgressSink};
 use crate::report::{
-    AlbumReport, CompressorReport, DenoiseReport, FileReport, GateReport, HumReport, InputInfo,
-    KnockReport, LimiterReport, OutputInfo,
+    AlbumReport, CompressorReport, DeesserReport, DenoiseReport, FileReport, GateReport, HumReport,
+    InputInfo, KnockReport, LimiterReport, OutputInfo,
 };
 use crate::settings::{
     BitDepth, DenoiseSettings, DitherMode, GainRuleSetting, HumHarmonics, LevelerSettings,
@@ -34,9 +34,9 @@ use tiu_audio_leveler_analysis::{
     leveler_curve,
 };
 use tiu_audio_leveler_dsp::{
-    Compressor, CompressorParams, CompressorStats, DelayLine, DenoiseParams, GainRule, HumDetector,
-    HumPlan, LimiterParams, StftEngine, TpdfDither, TruePeakLimiter, apply_gain, db_to_lin,
-    hum_window,
+    Compressor, CompressorParams, CompressorStats, Deesser, DeesserParams, DeesserStats, DelayLine,
+    DenoiseParams, GainRule, HumDetector, HumPlan, LimiterParams, StftEngine, TpdfDither,
+    TruePeakLimiter, apply_gain, db_to_lin, hum_window,
 };
 use tiu_audio_leveler_io::{
     AudioSink, AudioSource, AudioSpec, Encoding, Input, IoError, Metadata, SampleFormat,
@@ -355,6 +355,7 @@ fn base_report(
         leveler: None,
         gate: None,
         compressor: None,
+        deesser: None,
         normalization_gain_db: None,
         loudness_correction_db: None,
         limiter: None,
@@ -718,6 +719,7 @@ struct PreGain<'a> {
     d: &'a DenoiseSettings,
     curve: Option<&'a LevelerStage>,
     compressor: Option<CompressorParams>,
+    deesser: Option<DeesserParams>,
 }
 
 impl PreGain<'_> {
@@ -729,6 +731,11 @@ impl PreGain<'_> {
     fn compressor(&self) -> Option<Compressor> {
         self.compressor
             .map(|p| Compressor::new(self.a.spec.channels as usize, self.a.spec.sample_rate, p))
+    }
+
+    fn deesser(&self) -> Option<Deesser> {
+        self.deesser
+            .map(|p| Deesser::new(self.a.spec.channels as usize, self.a.spec.sample_rate, p))
     }
 }
 
@@ -801,12 +808,16 @@ fn measure_pass(
     let ch = a.spec.channels as usize;
     let mut stage = chain.denoise_stage();
     let mut comp = chain.compressor();
+    let mut esser = chain.deesser();
     let dn_latency = stage.as_ref().map_or(0, |s| s.latency()) as u64;
-    let latency = dn_latency + comp.as_ref().map_or(0, |c| c.latency()) as u64;
+    let latency = dn_latency
+        + comp.as_ref().map_or(0, |c| c.latency()) as u64
+        + esser.as_ref().map_or(0, |e| e.latency()) as u64;
     let leveler = chain.curve;
     let mut meter = LoudnessMeter::new(ch, a.spec.sample_rate).map_err(analysis_err)?;
     let mut out = vec![Vec::with_capacity(BLOCK_FRAMES); ch];
     let mut comp_buf = vec![Vec::with_capacity(BLOCK_FRAMES); ch];
+    let mut esser_buf = vec![Vec::with_capacity(BLOCK_FRAMES); ch];
     // Limiter-Probe: geschätzter Gain + Limiter, um den Lautheitsverlust durch
     // den Limiter schon vor dem Rendern zu kennen (spart meist eine
     // Korrekturiteration).
@@ -841,10 +852,17 @@ fn measure_pass(
             if let Some(l) = leveler {
                 l.apply(cur, n, fed as i64 - dn_latency as i64);
             }
-            let out: &Vec<Vec<f32>> = match comp.as_mut() {
+            let cur: &Vec<Vec<f32>> = match comp.as_mut() {
                 Some(c) => {
                     c.process(cur, &mut comp_buf, n);
                     &comp_buf
+                }
+                None => cur,
+            };
+            let out: &Vec<Vec<f32>> = match esser.as_mut() {
+                Some(e) => {
+                    e.process(cur, &mut esser_buf, n);
+                    &esser_buf
                 }
                 None => cur,
             };
@@ -990,6 +1008,7 @@ struct PreparedFile {
     /// Pausen-Absenkung: Maske je Frame und Pausenpegel aus Pass 2 (vor Gain).
     gate: Option<(Vec<f32>, Option<PauseLevel>)>,
     compressor: Option<CompressorParams>,
+    deesser: Option<DeesserParams>,
     warnings: Vec<String>,
     /// Messung nach allen Stufen vor dem Normalisierungs-Gain.
     measured: LoudnessMeter,
@@ -1038,7 +1057,11 @@ impl PreparedFile {
 
 /// Wie viele Durchgänge `prepare` braucht (für die Fortschrittsanzeige).
 fn prepare_passes(settings: &Settings) -> u32 {
-    if needs_analysis(settings) || settings.highpass.enabled || settings.hum.enabled {
+    if needs_analysis(settings)
+        || settings.highpass.enabled
+        || settings.hum.enabled
+        || settings.deesser.active()
+    {
         2
     } else {
         1
@@ -1149,6 +1172,12 @@ fn prepare(
         }
         _ => None,
     };
+    let e = &settings.deesser;
+    let deesser = e.active().then_some(DeesserParams {
+        frequency_hz: e.frequency_hz,
+        threshold_db: e.threshold_db,
+        max_reduction_db: e.max_reduction_db,
+    });
     let gate_mask = (settings.gate.enabled && !a.classes.is_empty() && hop_s > 0.0).then(|| {
         gate_mask(
             &a.classes,
@@ -1162,6 +1191,7 @@ fn prepare(
     let any_stage = noise_power.is_some()
         || leveler_active
         || compressor.is_some()
+        || deesser.is_some()
         || gate_mask.is_some()
         || settings.highpass.enabled
         || a.hum.is_some();
@@ -1178,6 +1208,7 @@ fn prepare(
             d,
             curve: level_stage.as_ref(),
             compressor,
+            deesser,
         };
         let pause = match (&gate_mask, &curve) {
             (Some(m), Some(c)) => Some(PauseMeter {
@@ -1235,6 +1266,7 @@ fn prepare(
         leveler_active,
         gate,
         compressor,
+        deesser,
         warnings,
         measured,
         probe: probe_point,
@@ -1275,6 +1307,7 @@ struct RenderOut {
     clipped: u64,
     denoise: Option<DenoiseOut>,
     compressor: Option<CompressorStats>,
+    deesser: Option<DeesserStats>,
     out_format: SampleFormat,
     delta: Option<PathBuf>,
 }
@@ -1326,9 +1359,11 @@ fn render_pass(
         d,
         curve: curve.as_ref(),
         compressor: prep.compressor,
+        deesser: prep.deesser,
     };
     let mut stage = chain.denoise_stage();
     let mut comp = chain.compressor();
+    let mut esser = chain.deesser();
     let mut limiter = settings
         .limiter
         .enabled
@@ -1336,6 +1371,7 @@ fn render_pass(
     let dn_latency = stage.as_ref().map_or(0, |s| s.latency()) as u64;
     let latency = dn_latency
         + comp.as_ref().map_or(0, |c| c.latency()) as u64
+        + esser.as_ref().map_or(0, |e| e.latency()) as u64
         + limiter.as_ref().map_or(0, |l| l.latency()) as u64;
 
     let partial = with_suffix(output, ".partial");
@@ -1371,6 +1407,7 @@ fn render_pass(
     let leveler = curve.as_ref();
     let mut den_buf = vec![Vec::with_capacity(BLOCK_FRAMES); ch];
     let mut comp_buf = vec![Vec::with_capacity(BLOCK_FRAMES); ch];
+    let mut esser_buf = vec![Vec::with_capacity(BLOCK_FRAMES); ch];
     let mut lim_buf = vec![Vec::with_capacity(BLOCK_FRAMES); ch];
     let mut dry_buf = vec![Vec::with_capacity(BLOCK_FRAMES); ch];
     drive(
@@ -1413,6 +1450,13 @@ fn render_pass(
                 Some(c) => {
                     c.process(cur, &mut comp_buf, n);
                     &mut comp_buf
+                }
+                None => cur,
+            };
+            let cur: &mut Vec<Vec<f32>> = match esser.as_mut() {
+                Some(e) => {
+                    e.process(cur, &mut esser_buf, n);
+                    &mut esser_buf
                 }
                 None => cur,
             };
@@ -1471,6 +1515,7 @@ fn render_pass(
             }
         }),
         compressor: comp.map(|c| c.stats()),
+        deesser: esser.map(|e| e.stats()),
         out_format: out_spec.format,
         delta: delta_final,
     })
@@ -1617,6 +1662,14 @@ fn render(
             threshold_dbfs: p.threshold_dbfs + gain_db,
             ratio: p.ratio,
             max_gain_reduction_db: st.max_reduction_db,
+            active_fraction: st.active_fraction(),
+        }),
+        _ => None,
+    };
+    report.deesser = match (prep.deesser, out.deesser) {
+        (Some(p), Some(st)) => Some(DeesserReport {
+            frequency_hz: p.frequency_hz,
+            max_reduction_db: st.max_reduction_db,
             active_fraction: st.active_fraction(),
         }),
         _ => None,

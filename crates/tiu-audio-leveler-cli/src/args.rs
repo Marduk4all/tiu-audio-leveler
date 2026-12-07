@@ -126,6 +126,13 @@ pub struct ProcessArgs {
     /// Keinen Kompressor
     #[arg(long, conflicts_with = "compression")]
     pub no_compression: bool,
+    /// De-Esser: dämpft Zischlaute (Default aus). Wert = größte Absenkung in dB (z. B. 6);
+    /// Frequenz und Schwelle über --set deesser.frequency_hz=… und deesser.threshold_db=…
+    #[arg(long, value_name = "DB")]
+    pub deesser: Option<f64>,
+    /// Keinen De-Esser
+    #[arg(long, conflicts_with = "deesser")]
+    pub no_deesser: bool,
     /// Pausen-Absenkung: Pegel der Sprechpausen in der fertigen Datei in dBFS, z. B. −60 (Default aus).
     /// Pausen werden fast still; an Pausengrenzen kann das Rauschen hörbar „atmen“
     #[arg(long, allow_negative_numbers = true, value_name = "DBFS")]

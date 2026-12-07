@@ -350,6 +350,7 @@
         "leveler",
         "gate",
         "compressor",
+        "deesser",
         "normalization_gain_db",
         "loudness_correction_db",
         "limiter",
@@ -554,6 +555,16 @@
           "oneOf": [
             {
               "$ref": "#/$defs/compressor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "deesser": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/deesser"
             },
             {
               "type": "null"
@@ -776,6 +787,7 @@
         "leveler",
         "gate",
         "compressor",
+        "deesser",
         "loudness",
         "limiter",
         "output"
@@ -1042,6 +1054,36 @@
             }
           }
         },
+        "deesser": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "frequency_hz",
+            "threshold_db",
+            "max_reduction_db"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "frequency_hz": {
+              "type": "number",
+              "minimum": 4000,
+              "maximum": 10000
+            },
+            "threshold_db": {
+              "type": "number",
+              "minimum": -20,
+              "maximum": 0
+            },
+            "max_reduction_db": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 12
+            }
+          }
+        },
         "loudness": {
           "type": "object",
           "additionalProperties": false,
@@ -1225,6 +1267,30 @@
         }
       },
       "description": "Kompressor; Schwelle bezogen auf die Ausgabe."
+    },
+    "deesser": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frequency_hz",
+        "max_reduction_db",
+        "active_fraction"
+      ],
+      "properties": {
+        "frequency_hz": {
+          "type": "number"
+        },
+        "max_reduction_db": {
+          "type": "number",
+          "minimum": 0
+        },
+        "active_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "description": "De-Esser: Mittenfrequenz, größte Absenkung im Band, Anteil der Zeit mit Absenkung."
     }
   }
 }

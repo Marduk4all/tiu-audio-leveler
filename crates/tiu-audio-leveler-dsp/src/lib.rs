@@ -6,6 +6,7 @@
 //! feste Summationsreihenfolge).
 
 pub mod compressor;
+pub mod deesser;
 pub mod denoise;
 pub mod dither;
 pub mod highpass;
@@ -15,6 +16,7 @@ pub mod oversampler;
 pub mod stft;
 
 pub use compressor::{Compressor, CompressorParams, CompressorStats};
+pub use deesser::{Deesser, DeesserParams, DeesserStats};
 pub use denoise::{DenoiseParams, GainRule, SpectralDenoiser};
 pub use dither::TpdfDither;
 pub use highpass::Highpass;

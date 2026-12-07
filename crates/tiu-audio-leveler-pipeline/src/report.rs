@@ -162,6 +162,7 @@ pub struct FileReport {
     pub leveler: Option<LevelerStats>,
     pub gate: Option<GateReport>,
     pub compressor: Option<CompressorReport>,
+    pub deesser: Option<DeesserReport>,
     /// Angewendeter Normalisierungs-Gain (inklusive Korrektur).
     pub normalization_gain_db: Option<f64>,
     /// Zusätzlicher Gain der Korrekturiteration, falls eine nötig war.
@@ -209,6 +210,15 @@ pub struct GateReport {
     pub attenuation_db: f64,
     /// Anteil der Zeit mit Absenkung (0–1).
     pub gated_fraction: f64,
+}
+
+/// De-Esser.
+#[derive(Debug, Clone, Serialize)]
+pub struct DeesserReport {
+    pub frequency_hz: f64,
+    pub max_reduction_db: f64,
+    /// Anteil der Zeit mit ≥ 0,5 dB Absenkung (0–1).
+    pub active_fraction: f64,
 }
 
 /// Kompressor.

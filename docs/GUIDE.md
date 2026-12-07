@@ -6,7 +6,7 @@ TIU Audio Leveler (desktop app) and `tiu-audio-leveler` (command line) process s
 
 ```
 Hum removal → high-pass → noise reduction + handling-noise reduction → leveler (+ pause gate)
-          → compressor → loudness normalization → true-peak limiter → output
+          → compressor → de-esser → loudness normalization → true-peak limiter → output
 ```
 
 - **Hum removal:** Detects mains hum (50 or 60 Hz and harmonics) and removes it with narrow notch filters. Without detected hum nothing is changed.
@@ -16,6 +16,7 @@ Hum removal → high-pass → noise reduction + handling-noise reduction → lev
 - **Leveler:** Evens out speakers and phrases of different loudness. Gain changes happen in the pauses, and pauses are not raised.
 - **Pause gate** (optional, off by default): Lowers speech pauses to a target level.
 - **Compressor:** Gently catches short loud passages (laughter, exclamations) before the limiter has to clamp hard.
+- **De-esser** (optional, off by default): Tames harsh sibilants (S, Sh, Z) in a narrow band. It acts only when the band is much louder than the rest of the signal, so voices and vowels stay untouched.
 - **Normalization:** Brings the integrated loudness (ITU-R BS.1770-4 / EBU R128) to the target, per file or as an album.
 - **True-peak limiter:** Keeps to the ceiling with 8× oversampling (default −1 dBTP).
 
@@ -144,7 +145,8 @@ Inputs can be individual audio files and folders (formats: section 9). With `-r`
 | `--knock-reduction <dB>` | reduction of the lows in knocks (default 15; 0 = detect only) |
 | `--compression <0–100>` | compressor in percent (default 40) |
 | `--pause-floor <dBFS>` | turn on the pause gate with this target pause level, e.g. `-60` |
-| `--no-denoise`, `--no-leveler`, `--no-normalize`, `--no-limiter`, `--no-highpass`, `--no-knock`, `--no-compression`, `--no-pause-floor` | turn off individual stages |
+| `--deesser <dB>`, `--no-deesser` | de-esser on with this maximum reduction (0–12 dB, e.g. 6), or off (default) |
+| `--no-denoise`, `--no-leveler`, `--no-normalize`, `--no-limiter`, `--no-highpass`, `--no-knock`, `--no-compression`, `--no-pause-floor`, `--no-deesser` | turn off individual stages |
 | `--set <KEY=VALUE>` | override any setting, can be repeated, see section 5 |
 | `--naming "<pattern>"` | output file name; placeholders `{stem}`, `{ext}`, `{preset}`, `{lufs}` |
 | `--overwrite` / `--skip-existing` | replace or skip existing output files (with neither: abort) |
@@ -237,6 +239,7 @@ What was actually applied is in the report. Only target loudness, peak ceiling a
 | `--reduction-db` | 12 dB | 15 dB | Less noise. Above about 15–18 dB, "bubbly" artifacts become likely. |
 | `--leveler-strength` | 130 % | 130 % | Also evens out large distance changes (1 m ↔ 5 cm); quiet passages end up slightly above loud ones. 100 % = equally loud; 60 % is more natural and lively, but level differences stay audible. |
 | `--compression` | 40 % (1.5:1) | 60 % (2:1) | Loud passages denser. Too high sounds squashed. |
+| `--deesser` | off | off | Tames sibilants; 4–8 dB sounds natural, more quickly lisps. Frequency: `--set deesser.frequency_hz=7500` for higher voices. |
 | `--pause-floor` | off | −60 dBFS | Near-silent pauses. May "breathe" at pause edges. |
 | `--loudness-mode` | per-file | per-file | `album` only for episodes of one production. |
 
@@ -333,6 +336,10 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 | `compressor.threshold_above_ref_db` | 8 | 0–20 | threshold above the file's speech level |
 | `compressor.attack_ms` | 5 | 0.5–50 | attack time |
 | `compressor.release_ms` | 150 | 20–1000 | release time |
+| `deesser.enabled` | `false` | | de-esser on/off |
+| `deesser.frequency_hz` | 6500 | 4000–10000 | centre of the sibilance band (lower for male, higher for female voices) |
+| `deesser.threshold_db` | −8 | −20–0 | band level relative to the overall level above which it is reduced |
+| `deesser.max_reduction_db` | 6 | 0–12 | largest reduction in the band (dB) |
 | `loudness.enabled` | `true` | | normalization on/off |
 | `loudness.target_lufs` | −16 | −70 to −5 | target loudness |
 | `loudness.mode` | `per-file` | `per-file`, `album` | see section 6 |

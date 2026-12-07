@@ -81,7 +81,7 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 | **Metadata** | Title, artist, album, cover and more are copied to the output and can be edited. |
 | **Hum removal** | Detects 50/60 Hz mains hum and removes it with narrow filters. |
 
-**Processing chain:** hum removal → high-pass → noise reduction + handling-noise reduction → leveler (+ pause gate) → compressor → loudness normalization → true-peak limiter.
+**Processing chain:** hum removal → high-pass → noise reduction + handling-noise reduction → leveler (+ pause gate) → compressor → de-esser (optional) → loudness normalization → true-peak limiter.
 
 ### Loudness targets at a glance
 

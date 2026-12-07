@@ -73,7 +73,7 @@ macro_rules! p {
 }
 
 /// Gruppen in Reihenfolge der Kette.
-pub const PARAM_GROUPS: [&str; 10] = [
+pub const PARAM_GROUPS: [&str; 11] = [
     "Brummfilter",
     "Hochpass",
     "Rauschreduktion",
@@ -81,6 +81,7 @@ pub const PARAM_GROUPS: [&str; 10] = [
     "Leveler",
     "Pausen-Absenkung",
     "Kompressor",
+    "De-Esser",
     "Lautheit",
     "Limiter",
     "Ausgabe",
@@ -435,6 +436,39 @@ pub const PARAMS: &[ParamSpec] = &[
         float(20.0, 1000.0, "ms", 0),
         false,
         "Wie schnell er wieder loslässt. Kürzer = lebendiger, aber Pumpgefahr."
+    ),
+    // ---- De-Esser
+    p!(
+        "deesser.enabled",
+        "De-Esser",
+        "De-Esser an",
+        ParamKind::Bool,
+        true,
+        "Dämpft scharfe Zischlaute (S, Sch, Z), ohne den Rest der Stimme anzutasten."
+    ),
+    p!(
+        "deesser.frequency_hz",
+        "De-Esser",
+        "Frequenz",
+        float(4000.0, 10000.0, "Hz", 0),
+        true,
+        "Mitte des Zischlaut-Bands. Männerstimmen eher 5–6 kHz, Frauenstimmen eher 7–8 kHz."
+    ),
+    p!(
+        "deesser.threshold_db",
+        "De-Esser",
+        "Schwelle",
+        float(-20.0, 0.0, "dB", 1),
+        false,
+        "Pegel des Bands relativ zum Gesamtpegel, ab dem abgesenkt wird. Niedriger = greift früher und häufiger ein."
+    ),
+    p!(
+        "deesser.max_reduction_db",
+        "De-Esser",
+        "Größte Absenkung",
+        float(0.0, 12.0, "dB", 1),
+        true,
+        "Obergrenze der Absenkung im Band. 4–8 dB klingen natürlich, mehr lispelt schnell."
     ),
     // ---- Lautheit
     p!(
