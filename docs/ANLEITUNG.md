@@ -421,7 +421,8 @@ Gleiche Eingabe, gleiche Einstellungen und gleiches Binary ergeben byte-identisc
 - **Ausgabe:** WAV (16/24 bit oder 32 bit float, ab 4 GiB RF64), FLAC (16/24 bit), MP3 und Opus sind eingebaut. AAC (M4A) braucht ein installiertes `ffmpeg`: Es wird neben dem Programm, im Suchpfad und an den üblichen Orten gesucht (macOS: Homebrew, MacPorts). Unter Windows legst du `ffmpeg.exe` neben die Programmdatei oder in den `PATH`. Fehlt es, ist AAC in der App ausgegraut. Opus rechnet andere Abtastraten auf 48 kHz um.
 - **Dekodieren:** Andere Eingaben als WAV werden zuerst in eine temporäre WAV-Datei dekodiert. Dafür braucht der Temp-Ordner des Systems Platz (bis etwa 1,4 GB je Stunde Stereo). Danach wird sie gelöscht.
 - **Verlustbehaftete Ausgabe:** MP3, AAC und Opus können den True Peak leicht anheben. Die berichteten Werte gelten für das Signal vor dem Kodieren. Mehr Reserve gibt `--ceiling-dbtp -1.5` oder `-2`.
-- **Metadaten:** Titel, Autor, Album, Genre, Datum, Kommentar, Titelnummern und Cover werden übernommen. In WAV-Dateien über 4 GiB nicht möglich. BWF `bext`, iXML und Marker bleiben noch nicht erhalten.
+- **Metadaten:** Titel, Autor, Album, Genre, Datum, Kommentar, Titelnummern und Cover werden übernommen. In WAV-Dateien über 4 GiB nicht möglich. Bei **WAV rein, WAV raus** bleiben auch die Broadcast-Chunks erhalten (nächster Absatz). Andere Ausgabeformate tragen sie nicht.
+- **Broadcast-WAV (BWF), iXML und Marker:** `bext` (Beschreibung, Urheber, Zeitreferenz, Coding History), `iXML` und Cue-Marker mit ihren Namen (`cue ` und `LIST/adtl`) werden unverändert in eine WAV-Ausgabe übernommen. Länge und Zeitlage ändern sich nicht, Zeitreferenz und Marker-Positionen bleiben deshalb gültig. Die Lautheitsfelder von `bext` (ab Version 2) beschreiben das Signal und werden mit den gemessenen Werten der Ausgabe überschrieben; ein `bext`-Chunk der Version 0 oder 1 bleibt, wie er ist. Ändert sich die Kanalzahl (`--mono` bei einer Stereodatei), passt die Spurliste in `iXML` nicht mehr und wird mit einem Hinweis weggelassen. `--no-metadata` lässt diese Chunks ebenfalls weg. Der Report-Block `broadcast` listet, was erhalten blieb.
 - **Lange Dateien:** Der Speicherbedarf ist nahezu konstant, eine 3-Stunden-Stereodatei braucht etwa 100 MB. Im Album-Modus bleiben bis zum Rendern je Datei rund 10 MB pro Stunde Audio im Speicher.
 - **Geschwindigkeit:** Auf einem aktuellen Rechner etwa 55× Echtzeit pro Datei mit allen Stufen (gemessen an einer 1-Stunden-Stereodatei). Sehr kurze Dateien mit nachträglicher Lautheitskorrektur sind langsamer. Mehrere Dateien laufen parallel.
 - **Nicht reparierbar:** Bereits übersteuerte (geclippte) Eingaben. Sie werden erkannt und gemeldet.
@@ -443,8 +444,7 @@ laut Schnittliste später ein, beginnt die Ausgabe mit entsprechend viel Stille.
 
 Zwei Quellen nennen ihren Vorlauf nicht: AAC ohne Container (`.aac`) und MP3
 ohne LAME-Kopf. Sie können um etwa 20–45 ms verspätet sein; das Programm gibt
-dann einen Hinweis aus. Zeitcodes aus Broadcast-WAV-Dateien (`bext`) werden
-nicht übernommen.
+dann einen Hinweis aus. Zeitcodes aus Broadcast-WAV-Dateien (`bext`) bleiben bei WAV-Ausgabe gültig (siehe oben); andere Ausgabeformate tragen sie nicht.
 
 Nach jedem Export in MP3, M4A, Opus oder FLAC dekodiert das Programm die fertige
 Datei und vergleicht sie an drei lauten Stellen mit dem Render. Weicht sie um

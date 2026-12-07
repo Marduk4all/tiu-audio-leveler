@@ -428,7 +428,8 @@ The same input, settings and binary produce byte-identical outputs. Between diff
 - **Output:** WAV (16/24 bit or 32-bit float, RF64 from 4 GiB), FLAC (16/24 bit), MP3 and Opus are built in. AAC (M4A) needs an installed `ffmpeg`: it is looked for next to the program, on the search path and in the usual places (macOS: Homebrew, MacPorts). On Windows put `ffmpeg.exe` next to the program or on the `PATH`. If it is missing, AAC is greyed out in the app. Opus converts other sample rates to 48 kHz.
 - **Decoding:** Inputs other than WAV are first decoded into a temporary WAV file, which needs free space in the system's temp folder (up to about 1.4 GB per hour of stereo audio). It is deleted afterwards.
 - **Lossy output:** Encoding to MP3, AAC or Opus can raise the true peak slightly. The reported loudness and peak refer to the signal before encoding. For a safer margin use `--ceiling-dbtp -1.5` or `-2`.
-- **Metadata:** Title, artist, album, genre, date, comment, track numbers and cover are copied from the input. Not supported in WAV files over 4 GiB. BWF `bext`, iXML and markers are not preserved yet.
+- **Metadata:** Title, artist, album, genre, date, comment, track numbers and cover are copied from the input. Not supported in WAV files over 4 GiB. For **WAV in, WAV out** the broadcast chunks are kept too (next paragraph). Other output formats don't carry them.
+- **Broadcast WAV (BWF), iXML and markers:** `bext` (description, originator, time reference, coding history), `iXML` and cue markers with their names (`cue ` and `LIST/adtl`) are copied into a WAV output unchanged. Length and timing don't change, so the time reference and marker positions stay valid. The loudness fields of `bext` (version 2) describe the signal and are overwritten with the measured values of the output; a `bext` chunk of version 0 or 1 is kept as it is. If the channel count changes (`--mono` on a stereo file) the `iXML` track list would no longer fit and is left out, with a note. `--no-metadata` drops these chunks as well. The report block `broadcast` lists what was kept.
 - **Long files:** Memory use is nearly constant; a 3-hour stereo file needs about 100 MB. In album mode, about 10 MB per hour of audio per file stays in memory until rendering.
 - **Speed:** On a current computer about 55× real time per file with all stages (measured on a 1-hour stereo file). Very short files with a subsequent loudness correction are slower. Several files run in parallel.
 - **Cannot be repaired:** Inputs that are already clipped. They are detected and reported.
@@ -449,7 +450,7 @@ track later, the output begins with the corresponding amount of silence.
 
 Two kinds of source do not state their delay: raw AAC (`.aac`) and MP3 without
 a LAME header. They may be late by about 20–45 ms; the program prints a notice.
-Time codes from Broadcast WAV files (`bext`) are not carried over.
+Time codes from Broadcast WAV files (`bext`) stay valid for WAV output (see above); other output formats don't carry them.
 
 After every export to MP3, M4A, Opus or FLAC the program decodes the finished
 file and compares it with the render at three loud places. If it is off by 1

@@ -51,7 +51,7 @@ Opus war zunächst über `ffmpeg` entschieden (2026-12-05) und ist seit dem 2026
 | A3 ✅ | Ausgabe MP3, AAC, Opus mit Bitrate und Mono-Downmix | P1 | M | mittel | MP3 mitliefern (LAME, LGPL); AAC über optionales `ffmpeg` (patentbehaftet); Opus fest eingebaut. |
 | A4 | Mehrere Ausgabeformate pro Lauf | P2 | S | niedrig | nach A2/A3 |
 | A5 ✅ | Metadaten übernehmen und bearbeiten (Titel, Autor, Album, Cover, ID3/Vorbis/MP4) | P1 | M | niedrig | nach A1/A3 |
-| A6 | BWF `bext`, iXML, Cue-Marker erhalten | P2 | S | niedrig | wichtig für Video und Rundfunk |
+| A6 ✅ | BWF `bext`, iXML, Cue-Marker erhalten | P2 | S | niedrig | wichtig für Video und Rundfunk |
 | A7 | Video rein/raus (Tonspur bearbeiten, Bild unverändert kopieren) | P2 | M | niedrig | über optionales, vorhandenes `ffmpeg` |
 | A8 | Überwachter Ordner (Watch Folder) | P3 | S | niedrig | CLI zuerst |
 | A9 | Variablen in Dateinamen und Metadaten | P3 | S | niedrig | Dateinamen-Muster gibt es schon |

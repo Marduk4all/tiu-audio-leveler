@@ -4,6 +4,7 @@
 //! Datei beim Abschließen 4 GiB, wird er in `ds64` umgewandelt und der Kopf auf
 //! `RF64` umgestellt, ohne Audiodaten umzukopieren.
 
+use crate::broadcast::BroadcastChunks;
 use crate::{AudioSink, AudioSource, AudioSpec, IoError, Result, SampleFormat};
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
@@ -281,6 +282,8 @@ pub struct WavWriter<W: Write + Seek> {
     inner: W,
     spec: AudioSpec,
     fmt_chunk: Vec<u8>,
+    /// Fertig serialisierte Zusatz-Chunks zwischen `fmt ` und `data`.
+    extra: Vec<u8>,
     data_bytes: u64,
     clipped: u64,
     allow_rf64: bool,
@@ -293,13 +296,32 @@ const JUNK_SIZE: u32 = 28;
 
 impl WavWriter<BufWriter<File>> {
     pub fn create(path: &Path, spec: AudioSpec) -> Result<Self> {
+        WavWriter::create_with_chunks(path, spec, &BroadcastChunks::default())
+    }
+
+    pub fn create_with_chunks(
+        path: &Path,
+        spec: AudioSpec,
+        chunks: &BroadcastChunks,
+    ) -> Result<Self> {
         let file = File::create(path)?;
-        WavWriter::new(BufWriter::with_capacity(1 << 20, file), spec)
+        WavWriter::new_with_chunks(BufWriter::with_capacity(1 << 20, file), spec, chunks)
     }
 }
 
 impl<W: Write + Seek> WavWriter<W> {
-    pub fn new(mut inner: W, spec: AudioSpec) -> Result<Self> {
+    pub fn new(inner: W, spec: AudioSpec) -> Result<Self> {
+        WavWriter::new_with_chunks(inner, spec, &BroadcastChunks::default())
+    }
+
+    /// Wie [`new`](Self::new), mit zusätzlichen Chunks (`bext`, `iXML`, Cue …)
+    /// zwischen `fmt ` und `data`.
+    pub fn new_with_chunks(
+        mut inner: W,
+        spec: AudioSpec,
+        chunks: &BroadcastChunks,
+    ) -> Result<Self> {
+        let extra = chunks.to_bytes();
         let mut fmt = Vec::with_capacity(18);
         let tag = if spec.format.is_float() {
             WAVE_FORMAT_IEEE_FLOAT
@@ -326,6 +348,7 @@ impl<W: Write + Seek> WavWriter<W> {
         inner.write_all(b"fmt ")?;
         inner.write_all(&(fmt.len() as u32).to_le_bytes())?;
         inner.write_all(&fmt)?;
+        inner.write_all(&extra)?;
         inner.write_all(b"data")?;
         inner.write_all(&0u32.to_le_bytes())?;
 
@@ -333,6 +356,7 @@ impl<W: Write + Seek> WavWriter<W> {
             inner,
             spec,
             fmt_chunk: fmt,
+            extra,
             data_bytes: 0,
             clipped: 0,
             allow_rf64: true,
@@ -346,7 +370,7 @@ impl<W: Write + Seek> WavWriter<W> {
     }
 
     fn header_len(&self) -> u64 {
-        12 + 8 + JUNK_SIZE as u64 + 8 + self.fmt_chunk.len() as u64 + 8
+        12 + 8 + JUNK_SIZE as u64 + 8 + self.fmt_chunk.len() as u64 + self.extra.len() as u64 + 8
     }
 
     fn finish(mut self) -> Result<W> {

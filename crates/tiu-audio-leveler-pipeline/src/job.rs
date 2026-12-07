@@ -15,8 +15,8 @@ use crate::leveler_stage::LevelerStage;
 use crate::noise::{NoisePlan, plan_noise, save_profile};
 use crate::progress::{CancelToken, Pass, ProgressSink};
 use crate::report::{
-    AlbumReport, CompressorReport, DeesserReport, DenoiseReport, FileReport, GateReport, HumReport,
-    InputInfo, KnockReport, LimiterReport, NormalizationReport, OutputInfo,
+    AlbumReport, BroadcastReport, CompressorReport, DeesserReport, DenoiseReport, FileReport,
+    GateReport, HumReport, InputInfo, KnockReport, LimiterReport, NormalizationReport, OutputInfo,
 };
 use crate::settings::{
     BitDepth, DenoiseSettings, DitherMode, GainRuleSetting, HumHarmonics, LevelerSettings,
@@ -40,7 +40,8 @@ use tiu_audio_leveler_dsp::{
     TruePeakLimiter, apply_gain, db_to_lin, hum_window,
 };
 use tiu_audio_leveler_io::{
-    AudioSink, AudioSource, AudioSpec, Encoding, Input, IoError, Metadata, SampleFormat,
+    AudioSink, AudioSource, AudioSpec, BextLoudness, BroadcastChunks, Encoding, Input, IoError,
+    Metadata, SampleFormat, patch_bext_loudness,
 };
 
 /// Ab dieser Aussteuerung gilt ein Sample als „an der Grenze“ (1 LSB bei 16 bit).
@@ -363,6 +364,7 @@ fn base_report(
         compressor: None,
         deesser: None,
         normalization: None,
+        broadcast: None,
         normalization_gain_db: None,
         loudness_correction_db: None,
         limiter: None,
@@ -1077,6 +1079,13 @@ fn control_pass(settings: &Settings) -> bool {
     settings.loudness.enabled && settings.loudness.measure != LoudnessMeasure::Integrated
 }
 
+/// Kanalzahl der Eingabedatei vor einem eventuellen Mono-Mischen.
+fn input_channels(prep: &PreparedFile) -> u16 {
+    prep.source
+        .open()
+        .map_or(prep.a.spec.channels, |s| s.spec().channels)
+}
+
 /// Messart, die für diese Datei wirklich gilt (Dialog braucht erkannte Sprache).
 fn effective_measure(settings: &Settings, a: &InputAnalysis) -> LoudnessMeasure {
     let m = settings.loudness.measure;
@@ -1398,6 +1407,7 @@ fn render_pass(
     output: &Path,
     settings: &Settings,
     with_delta: bool,
+    chunks: &BroadcastChunks,
     gain_db: f64,
     id: usize,
     progress: &dyn ProgressSink,
@@ -1448,8 +1458,8 @@ fn render_pass(
             .collect(),
         armed: true,
     };
-    let mut sink =
-        tiu_audio_leveler_io::create_sink(&partial, out_spec).map_err(audio_err(output))?;
+    let mut sink = tiu_audio_leveler_io::create_sink_with_chunks(&partial, out_spec, chunks)
+        .map_err(audio_err(output))?;
     let mut delta_sink: Option<Box<dyn AudioSink>> = match &delta_partial {
         Some(p) => Some(
             tiu_audio_leveler_io::create_sink(
@@ -1630,6 +1640,20 @@ fn render(
         paths: staged.then(|| wav.clone()).into_iter().collect(),
         armed: true,
     };
+    // BWF/iXML/Cue-Marker einer WAV-Eingabe bleiben in einer WAV-Ausgabe erhalten.
+    let chunks = if encoding.is_none() && !opts.drop_input_metadata {
+        let mut c = BroadcastChunks::read(&prep.input);
+        for s in std::mem::take(&mut c.skipped) {
+            warnings.push(format!("Chunk {s} zu groß; nicht übernommen"));
+        }
+        if c.get(b"iXML").is_some() && prep.a.spec.channels != input_channels(prep) {
+            warnings.push("iXML nicht übernommen (Kanalzahl hat sich geändert)".into());
+            c = c.without_ixml();
+        }
+        c
+    } else {
+        BroadcastChunks::default()
+    };
     let mut corr = Corrector::new(target, gain_db);
     let correcting = correct && settings.loudness.enabled && settings.limiter.enabled;
     // Mit Limiter-Probe: Der Gain der Probe samt gemessener Lautheit ist der
@@ -1642,6 +1666,7 @@ fn render(
         &wav,
         settings,
         opts.export_delta,
+        &chunks,
         gain_db,
         id,
         progress,
@@ -1657,12 +1682,27 @@ fn render(
             gain_db = next;
             // Das Delta-WAV hängt nicht vom Gain ab und bleibt aus dem ersten Durchlauf.
             let delta_path = out.delta.take();
-            out = render_pass(prep, &wav, settings, false, gain_db, id, progress, cancel)?;
+            out = render_pass(
+                prep, &wav, settings, false, &chunks, gain_db, id, progress, cancel,
+            )?;
             out.delta = delta_path;
             loudness_out = out.meter.stats().map_err(analysis_err)?;
         }
     }
     let correction = corr.correction(gain_db);
+    // Lautheitsfelder von bext (ab Version 2) beschreiben das Signal: neu setzen.
+    let mut bext_updated = false;
+    if !chunks.is_empty() && chunks.get(b"bext").is_some() {
+        bext_updated = patch_bext_loudness(
+            &wav,
+            BextLoudness {
+                integrated_lufs: loudness_out.integrated_lufs,
+                range_lu: loudness_out.lra_lu,
+                true_peak_dbtp: loudness_out.true_peak_dbtp,
+            },
+        )
+        .map_err(audio_err(output))?;
+    }
     let mut sync_check = None;
     if staged {
         warnings.extend(finish_output(&wav, output, encoding, &metadata, cancel)?);
@@ -1762,6 +1802,11 @@ fn render(
             ),
         },
         clipped_samples: out.clipped,
+    });
+    report.broadcast = (!chunks.is_empty()).then(|| BroadcastReport {
+        chunks: chunks.names(),
+        cue_points: chunks.cue_points(),
+        bext_loudness_updated: bext_updated,
     });
     report.normalization = settings.loudness.enabled.then(|| NormalizationReport {
         measure: match effective_measure(settings, &prep.a) {

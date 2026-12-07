@@ -6,6 +6,7 @@
 //! Konvention für Integer-Formate: `float = int / 2^(bits-1)`, beim Schreiben
 //! umgekehrt mit Rundung und Begrenzung. Damit sind 16/24-bit-Roundtrips bitexakt.
 
+mod broadcast;
 mod decode;
 mod encode;
 mod flac;
@@ -15,6 +16,7 @@ mod opus;
 mod resample;
 mod wav;
 
+pub use broadcast::{BextLoudness, BroadcastChunks, patch_bext_loudness};
 pub use encode::{Encoding, encode, ffmpeg_available, ffmpeg_path};
 pub use metadata::{Metadata, metadata_fields};
 pub use wav::{WavReader, WavWriter};
@@ -188,4 +190,13 @@ pub fn open_source(path: &Path) -> Result<Box<dyn AudioSource>> {
 /// Legt eine Audiodatei an (derzeit immer WAV, RF64 bei Bedarf).
 pub fn create_sink(path: &Path, spec: AudioSpec) -> Result<Box<dyn AudioSink>> {
     Ok(Box::new(WavWriter::create(path, spec)?))
+}
+
+/// Wie [`create_sink`], mit Broadcast-Chunks (BWF, iXML, Cue) in der WAV-Datei.
+pub fn create_sink_with_chunks(
+    path: &Path,
+    spec: AudioSpec,
+    chunks: &BroadcastChunks,
+) -> Result<Box<dyn AudioSink>> {
+    Ok(Box::new(WavWriter::create_with_chunks(path, spec, chunks)?))
 }

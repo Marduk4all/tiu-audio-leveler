@@ -352,6 +352,7 @@
         "compressor",
         "deesser",
         "normalization",
+        "broadcast",
         "normalization_gain_db",
         "loudness_correction_db",
         "limiter",
@@ -576,6 +577,16 @@
           "oneOf": [
             {
               "$ref": "#/$defs/normalization"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "broadcast": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/broadcast"
             },
             {
               "type": "null"
@@ -1357,6 +1368,31 @@
         }
       },
       "description": "Messwert der Normalisierung: LUFS bei integrated und dialog, dBFS bei rms. Dialog fällt ohne erkannte Sprache auf integrated zurück. Das Ziel ist bei Dual-Mono bereits um 3,01 LU gesenkt."
+    },
+    "broadcast": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "chunks",
+        "cue_points",
+        "bext_loudness_updated"
+      ],
+      "properties": {
+        "chunks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cue_points": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bext_loudness_updated": {
+          "type": "boolean"
+        }
+      },
+      "description": "Aus der WAV-Eingabe übernommene Broadcast-Chunks (bext, iXML, cue, LIST/adtl). Nur bei WAV-Ausgabe; bext_loudness_updated: Lautheitsfelder (bext Version 2) mit den Werten der Ausgabe überschrieben."
     }
   }
 }
