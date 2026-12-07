@@ -16,12 +16,12 @@ TIU Audio Leveler macht aus ungleichmäßigen Sprachaufnahmen in einem Durchgang
 - **Gleiche Sprecherpegel:** Leise und laute Sprecher werden angeglichen, auch wenn jemand zwischen 1 m und 5 cm vom Mikrofon wechselt.
 - **Weniger Störgeräusche:** Raumrauschen wird reduziert, Griffgeräusche und Knackser werden entfernt.
 - **Lautheit auf Ziel:** Das Ergebnis trifft ein Lautheitsziel in LUFS, z. B. −16 LUFS für Podcasts oder −23 LUFS für Rundfunk nach EBU R128, ohne Übersteuerung (True-Peak-Limiter).
-- **Stapelbearbeitung:** ein ganzer Ordner mit WAV-Dateien auf einmal, auf deinem eigenen Rechner. Nichts wird hochgeladen, kein Konto, kein Abo.
+- **Stapelbearbeitung:** ein ganzer Ordner mit Audiodateien auf einmal (WAV, MP3, M4A, FLAC, Opus …), auf deinem eigenen Rechner. Nichts wird hochgeladen, kein Konto, kein Abo.
 
 Es gibt das Programm als **Desktop-App** (macOS, Windows, Linux) und als **Kommandozeilenwerkzeug** `tiu-audio-leveler` für Skripte und automatisierte Abläufe.
 
 <p align="center">
-  <img src="docs/images/gui-settings-de.png" width="420" alt="TIU Audio Leveler: WAV-Dateien hinzufügen, Preset wählen, Leveler-Stärke einstellen">
+  <img src="docs/images/gui-settings-de.png" width="420" alt="TIU Audio Leveler: Audiodateien hinzufügen, Preset wählen, Leveler-Stärke einstellen">
   <img src="docs/images/gui-result-de.png" width="420" alt="TIU Audio Leveler: Ergebnis des Exports mit Lautheit (LUFS) und True Peak je Datei">
 </p>
 
@@ -79,7 +79,8 @@ Es gibt das Programm als **Desktop-App** (macOS, Windows, Linux) und als **Komma
 | **Sicher** | Verändert nie die Originale, schreibt keine halbfertigen Dateien, liefert bei gleicher Eingabe byte-identische Ergebnisse und verarbeitet auch stundenlange Dateien mit nahezu konstantem Speicherbedarf. |
 | **Formate** | Eingabe: WAV/RF64, MP3, M4A/AAC/ALAC, FLAC, OGG Vorbis, Opus, AIFF. Ausgabe: WAV, FLAC, MP3, Opus eingebaut; AAC (M4A) braucht ein installiertes `ffmpeg`. |
 | **Metadaten** | Titel, Autor, Album, Cover usw. werden übernommen und lassen sich ändern. |
-| **Brummfilter** | Erkennt 50/60-Hz-Netzbrummen und entfernt es mit schmalen Filtern. |
+| **Brummfilter** | Erkennt 50/60-Hz-Netzbrummen und entfernt es mit schmalen Filtern, nur wenn Brummen gefunden wird. Optional alle Obertöne bis 1 kHz; keine Einschwing- oder Ausklang-Artefakte an den Dateirändern. |
+| **Synchronitätsprüfung** | Nach jedem Export wird das Ergebnis samplegenau gegen das Original gemessen. Versatz oder Drift lösen eine Warnung aus; das Ergebnis steht auch im JSON-Report. |
 
 **Verarbeitungskette:** Brummfilter → Hochpass → Rauschreduktion + Knackser-Absenkung → Leveler (+ Pausen-Absenkung) → Kompressor → De-Esser (optional) → Lautheitsnormalisierung → True-Peak-Limiter.
 
@@ -114,10 +115,10 @@ Die Empfehlungen der Plattformen ändern sich mit der Zeit, prüfe deshalb die a
    - **macOS:** `TIU Audio Leveler.app` in den Ordner Programme ziehen. Beim ersten Start blockiert macOS die App, weil sie nicht notarisiert ist – einmal freigeben, siehe [macOS: erster Start](#macos-erster-start).
    - **Windows:** `tiu-audio-leveler-gui.exe` starten. Warnt SmartScreen, auf „Weitere Informationen“ → „Trotzdem ausführen“ klicken.
    - **Linux:** `tiu-audio-leveler-gui` starten.
-2. **Hinzufügen:** WAV-Dateien oder ganze Ordner hinzufügen oder ins Fenster ziehen.
+2. **Hinzufügen:** Audiodateien (WAV, MP3, M4A, FLAC, Opus, AIFF) oder ganze Ordner hinzufügen oder ins Fenster ziehen.
 3. **Preset wählen** und bei Bedarf Einstellungen anpassen. Fährst du mit der Maus über einen Regler, erscheint eine Erklärung.
 4. **Vorschau** (optional): „Vorschau berechnen“ klicken und Original (A) und Ergebnis (B) per Ohr und in der Wellenform vergleichen.
-5. **Auf Exportieren klicken.** Jede Datei landet neben dem Original als `Name-leveled-<Preset>.wav`. Vor dem Überschreiben fragt die App nach.
+5. **Auf Exportieren klicken.** Jede Datei landet neben dem Original als `Name-leveled-<Preset>.wav` (oder im Ausgabeformat, das du neben „Exportieren“ wählst: WAV, FLAC, MP3, Opus, AAC). Vor dem Überschreiben fragt die App nach.
 
 Die App startet auf Englisch. Mit **EN | DE** oben rechts schaltest du auf Deutsch um.
 
@@ -199,7 +200,7 @@ scripts/macos-app.sh        # nur macOS: erzeugt target/release/TIU Audio Levele
 
 Die Programme liegen danach in `target/release/` (`tiu-audio-leveler`, `tiu-audio-leveler-gui`).
 
-Ein Release entsteht durch ein Tag (`git tag v0.3.0 && git push origin v0.3.0`). Der Workflow baut macOS (Universal), Windows und Linux, prüft die Programme und veröffentlicht sie mit `SHA256SUMS.txt`. Die Versionshinweise kommen aus `docs/releases/<tag>.md`.
+Ein Release entsteht durch ein Tag (`git tag v0.4.0 && git push origin v0.4.0`). Der Workflow baut macOS (Universal), Windows und Linux, prüft die Programme und veröffentlicht sie mit `SHA256SUMS.txt`. Die Versionshinweise kommen aus `docs/releases/<tag>.md`.
 
 ## Entwicklung
 

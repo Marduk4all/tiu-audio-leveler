@@ -16,12 +16,12 @@ TIU Audio Leveler turns uneven speech recordings into finished, consistently lou
 - **Even speaker levels:** quiet and loud speakers end up at the same level, even when someone moves between 1 m and 5 cm from the microphone.
 - **Less background noise:** room noise is reduced, and handling noise and knocks are removed.
 - **Loudness on target:** the result hits a loudness target in LUFS, e.g. −16 LUFS for podcasts or −23 LUFS for EBU R128 broadcast, without clipping (true-peak limiter).
-- **Batch processing:** a whole folder of WAV files at once, on your own computer. Nothing is uploaded, and there is no account and no subscription.
+- **Batch processing:** a whole folder of audio files at once (WAV, MP3, M4A, FLAC, Opus …), on your own computer. Nothing is uploaded, and there is no account and no subscription.
 
 You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-line tool** `tiu-audio-leveler` for scripts and automated workflows.
 
 <p align="center">
-  <img src="docs/images/gui-settings-en.png" width="420" alt="TIU Audio Leveler desktop app: add WAV files, choose a preset, adjust leveler strength">
+  <img src="docs/images/gui-settings-en.png" width="420" alt="TIU Audio Leveler desktop app: add audio files, choose a preset, adjust leveler strength">
   <img src="docs/images/gui-result-en.png" width="420" alt="TIU Audio Leveler desktop app: export result with loudness (LUFS) and true peak per file">
 </p>
 
@@ -79,7 +79,8 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 | **Safe** | Never modifies originals, writes no half-finished files, gives byte-identical results for the same input, and handles files several hours long with nearly constant memory use. |
 | **Formats** | Input: WAV/RF64, MP3, M4A/AAC/ALAC, FLAC, OGG Vorbis, Opus, AIFF. Output: WAV, FLAC, MP3, Opus built in; AAC (M4A) needs an installed `ffmpeg`. |
 | **Metadata** | Title, artist, album, cover and more are copied to the output and can be edited. |
-| **Hum removal** | Detects 50/60 Hz mains hum and removes it with narrow filters. |
+| **Hum removal** | Detects 50/60 Hz mains hum and removes it with narrow filters, only when hum is found. Optionally all harmonics up to 1 kHz; no start-up or ring-out artifacts at the file edges. |
+| **Sync check** | After every export the result is measured against the original (sample-accurate). Offset or drift triggers a warning; the result is also in the JSON report. |
 
 **Processing chain:** hum removal → high-pass → noise reduction + handling-noise reduction → leveler (+ pause gate) → compressor → de-esser (optional) → loudness normalization → true-peak limiter.
 
@@ -114,10 +115,10 @@ Platform recommendations change over time, so check your platform's current deli
    - **macOS:** move `TIU Audio Leveler.app` to Applications. The first time, macOS blocks the app because it is not notarized – allow it once, see [macOS: first start](#macos-first-start).
    - **Windows:** start `tiu-audio-leveler-gui.exe`. If SmartScreen warns, click "More info" → "Run anyway".
    - **Linux:** start `tiu-audio-leveler-gui`.
-2. **Add** WAV files or whole folders, or drag them into the window.
+2. **Add** audio files (WAV, MP3, M4A, FLAC, Opus, AIFF) or whole folders, or drag them into the window.
 3. **Pick a preset** and adjust the settings if needed. Hover over any control for an explanation.
 4. **Preview** (optional): click "Calculate preview" and compare original (A) and result (B) by ear and in the waveform.
-5. **Click Export.** Each file is saved next to its original as `name-leveled-<preset>.wav`. The app asks before overwriting.
+5. **Click Export.** Each file is saved next to its original as `name-leveled-<preset>.wav` (or in the output format you picked next to Export: WAV, FLAC, MP3, Opus, AAC). The app asks before overwriting.
 
 The app starts in English. Use **EN | DE** at the top right to switch to German.
 
@@ -199,7 +200,7 @@ scripts/macos-app.sh        # macOS only: creates target/release/TIU Audio Level
 
 The binaries are then in `target/release/` (`tiu-audio-leveler`, `tiu-audio-leveler-gui`).
 
-To create a release, push a tag (`git tag v0.3.0 && git push origin v0.3.0`). The workflow builds macOS (universal), Windows and Linux, checks the binaries and publishes them together with `SHA256SUMS.txt`. Release notes are taken from `docs/releases/<tag>.md`.
+To create a release, push a tag (`git tag v0.4.0 && git push origin v0.4.0`). The workflow builds macOS (universal), Windows and Linux, checks the binaries and publishes them together with `SHA256SUMS.txt`. Release notes are taken from `docs/releases/<tag>.md`.
 
 ## Development
 
