@@ -62,7 +62,7 @@ Opus war zunächst über `ffmpeg` entschieden (2026-12-05) und ist seit dem 2026
 |---|---|---|---|---|---|
 | B1 ✅ | Brummfilter 50/60 Hz + Harmonische, automatisch erkannt | P1 | S–M | niedrig | Pre-Chain ist vorbereitet |
 | B2 | KI-Rauschminderung für wechselnde Geräusche („Dynamic Denoiser“) | P1 | L | mittel | z. B. DeepFilterNet (Rust, MIT/Apache); Modellgröße, Tempo, Determinismus prüfen. Größte Qualitätslücke. |
-| B3 | De-Esser | P1 | S–M | niedrig | |
+| B3 ✅ | De-Esser | P1 | S–M | niedrig | |
 | B4 | De-Plosive | P2 | M | mittel | baut auf der Griffgeräusch-Erkennung auf |
 | B5 | Enthallung (De-Reverb) | P2 | L | hoch | eventuell mit B2 durch ein Modell abgedeckt |
 | B6 | Auto-EQ für Stimme, je Sprecher und zeitvariabel | P2 | L | hoch | Vorstufe: einfacher Klang-EQ (S) |
