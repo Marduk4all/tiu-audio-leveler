@@ -38,9 +38,10 @@ pub use report::{
 };
 pub use settings::{
     BITRATES, BitDepth, CompressorSettings, DenoiseSettings, DitherMode, FftSize, GainRuleSetting,
-    GateSettings, HighpassSettings, HumFrequency, HumSettings, KnockSettings, LevelerSettings,
-    LimiterSettings, LoudnessMode, LoudnessSettings, OutputFormat, OutputSettings, PRESET_NAMES,
-    PRESET_SCHEMA_VERSION, ProfileSettings, Settings, StatisticSetting, preset_description,
+    GateSettings, HighpassSettings, HumFrequency, HumHarmonics, HumSettings, KnockSettings,
+    LevelerSettings, LimiterSettings, LoudnessMode, LoudnessSettings, OutputFormat, OutputSettings,
+    PRESET_NAMES, PRESET_SCHEMA_VERSION, ProfileSettings, Settings, StatisticSetting,
+    preset_description,
 };
 pub use tiu_audio_leveler_analysis::{LevelerStats, LoudnessStats, NoiseProfile, ProfileSource};
 pub use tiu_audio_leveler_io::{Metadata, metadata_fields};

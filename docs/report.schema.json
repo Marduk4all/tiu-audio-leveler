@@ -788,6 +788,7 @@
           "required": [
             "enabled",
             "frequency",
+            "harmonics",
             "bandwidth_hz"
           ],
           "properties": {
@@ -799,6 +800,12 @@
                 "auto",
                 "50",
                 "60"
+              ]
+            },
+            "harmonics": {
+              "enum": [
+                "detected",
+                "all"
               ]
             },
             "bandwidth_hz": {

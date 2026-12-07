@@ -89,6 +89,8 @@ fn choice_en(de: &str) -> Option<&'static str> {
         "Mittel" => "mean",
         "Median" => "median",
         "automatisch" => "automatic",
+        "erkannte" => "detected",
+        "alle bis 1 kHz" => "all up to 1 kHz",
         "50 Hz" => "50 Hz",
         "WAV" => "WAV",
         "FLAC" => "FLAC",
@@ -128,6 +130,10 @@ fn param_en(key: &str) -> Option<(&'static str, &'static str)> {
         "hum.frequency" => (
             "Mains frequency",
             "50 Hz in Europe, 60 Hz in the Americas. A fixed choice always filters.",
+        ),
+        "hum.harmonics" => (
+            "Harmonics",
+            "Which overtones are filtered: those measured in the material or, once hum is detected, all multiples of the mains frequency up to 1 kHz.",
         ),
         "hum.bandwidth_hz" => (
             "Filter width",

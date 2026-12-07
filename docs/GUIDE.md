@@ -294,6 +294,7 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 |---|---|---|---|
 | `hum.enabled` | `true` | | hum removal on/off |
 | `hum.frequency` | `auto` | `auto`, `50`, `60` | `auto` filters only when hum is detected |
+| `hum.harmonics` | `detected` | `detected`, `all` | `detected` filters the harmonics measured in the material; `all` filters every multiple up to 1 kHz once hum is detected |
 | `hum.bandwidth_hz` | 2 | 0.5–10 | width of each notch (Hz) |
 | `highpass.enabled` | `true` | | high-pass on/off |
 | `highpass.frequency_hz` | 70 | 20–200 | cutoff frequency (Hz) |

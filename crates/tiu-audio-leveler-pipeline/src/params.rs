@@ -106,6 +106,14 @@ pub const PARAMS: &[ParamSpec] = &[
         "50 Hz in Europa, 60 Hz in Amerika. Fest gewählt wird immer gefiltert."
     ),
     p!(
+        "hum.harmonics",
+        "Brummfilter",
+        "Harmonische",
+        ParamKind::Choice(&[("detected", "erkannte"), ("all", "alle bis 1 kHz")]),
+        false,
+        "Welche Obertöne gefiltert werden: die im Material gemessenen oder, sobald Brummen erkannt ist, alle Vielfachen der Netzfrequenz bis 1 kHz."
+    ),
+    p!(
         "hum.bandwidth_hz",
         "Brummfilter",
         "Filterbreite",

@@ -17,6 +17,8 @@ const PREROLL_HUM_S: f64 = 1.5;
 /// Filter vor allen anderen Stufen: Brummfilter, dann Hochpass.
 pub(crate) struct PreChain {
     hum: Option<HumFilter>,
+    /// Gemessene Grundfrequenz des Brummens (für das Aufwärmen am Dateianfang).
+    hum_hz: f64,
     hp: Option<Highpass>,
 }
 
@@ -24,6 +26,7 @@ impl PreChain {
     pub fn new(spec: AudioSpec, settings: &Settings, hum: Option<&HumPlan>) -> Self {
         let ch = spec.channels as usize;
         PreChain {
+            hum_hz: hum.map_or(0.0, |p| p.fundamental_hz),
             hum: hum.map(|p| {
                 HumFilter::new(
                     ch,
@@ -50,6 +53,35 @@ impl PreChain {
         if let Some(f) = self.hp.as_mut() {
             f.process(buf, frames);
         }
+    }
+
+    /// Wärmt den Brummfilter mit dem Dateianfang auf (die Quelle wird dafür
+    /// gelesen und steht danach wieder auf Sample 0). Ohne das brauchen die
+    /// schmalen Kerben einige 100 ms, bis das Brummen am Anfang weg ist.
+    pub fn prime_from(&mut self, src: &mut dyn AudioSource) -> tiu_audio_leveler_io::Result<()> {
+        let Some(hum) = self.hum.as_mut() else {
+            return Ok(());
+        };
+        let spec = src.spec();
+        let mut left = HumFilter::prime_frames(spec.sample_rate, self.hum_hz, src.total_frames());
+        if left == 0 {
+            return Ok(());
+        }
+        src.seek(0)?;
+        let mut head: Vec<Vec<f32>> = vec![Vec::with_capacity(left); spec.channels as usize];
+        let mut block = vec![Vec::new(); spec.channels as usize];
+        while left > 0 {
+            let n = src.read(&mut block, left.min(8192))?;
+            if n == 0 {
+                break;
+            }
+            for (h, b) in head.iter_mut().zip(&block) {
+                h.extend_from_slice(&b[..n]);
+            }
+            left -= n;
+        }
+        hum.prime(&head);
+        src.seek(0)
     }
 
     fn reset(&mut self) {
@@ -82,7 +114,9 @@ pub(crate) struct FilteredSource<'a> {
 impl<'a> FilteredSource<'a> {
     pub fn new(inner: &'a mut dyn AudioSource, settings: &Settings, hum: Option<&HumPlan>) -> Self {
         let spec = inner.spec();
-        let chain = PreChain::new(spec, settings, hum);
+        let mut chain = PreChain::new(spec, settings, hum);
+        // Quelle steht am Anfang; schlägt das Aufwärmen fehl, läuft der Filter kalt los.
+        let _ = chain.prime_from(inner);
         FilteredSource {
             preroll: (chain.preroll_s() * spec.sample_rate as f64) as u64,
             scratch: vec![Vec::new(); spec.channels as usize],
@@ -116,8 +150,12 @@ impl AudioSource for FilteredSource<'_> {
             return self.inner.seek(frame);
         }
         let start = frame.saturating_sub(self.preroll);
-        self.inner.seek(start)?;
         self.chain.reset();
+        if start == 0 {
+            // Ab dem Dateianfang wie beim normalen Lesen aufgewärmt starten.
+            let _ = self.chain.prime_from(self.inner);
+        }
+        self.inner.seek(start)?;
         let mut left = (frame - start) as usize;
         while left > 0 {
             let n = self.inner.read(&mut self.scratch, left.min(8192))?;
