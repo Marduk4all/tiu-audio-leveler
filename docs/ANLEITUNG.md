@@ -204,7 +204,7 @@ Das Fenster ist von oben nach unten aufgebaut:
    - Ändert man eine Einstellung oder wählt eine andere Datei, weist ein Hinweis darauf hin, dass die Vorschau veraltet ist. Neu gerechnet wird erst beim nächsten Klick auf den Knopf.
    - Im Album-Modus normalisiert die Vorschau die eine Datei für sich; der Export normalisiert alle gemeinsam.
 4. **Exportieren / Abbrechen** am unteren Fensterrand, daneben die Anzahl paralleler Dateien und der Status (bereit, in Arbeit, fertig, abgebrochen) mit Fortschritt gesamt und je Datei. Abbrechen löscht Teildateien.
-   - Jede Datei wird **neben dem Original** abgelegt: `aufnahme.wav` → `aufnahme-leveled-podcast-stereo.wav` (bei einem geladenen Preset dessen Dateiname).
+   - Jede Datei wird **neben dem Original** abgelegt: `aufnahme.wav` → `aufnahme-leveled-podcast-stereo.wav` (bei einem geladenen Preset dessen Dateiname; die Endung folgt dem neben „Exportieren“ gewählten Ausgabeformat).
    - Gibt es Zieldateien schon, fragt ein Dialog: „Überschreiben“, „Vorhandene überspringen“ oder „Abbrechen“. Originale werden nie verändert.
 5. **Ergebnis:** Tabelle wie in der Konsole, Hinweise, „JSON-Report speichern…“ und „Ordner öffnen“.
 

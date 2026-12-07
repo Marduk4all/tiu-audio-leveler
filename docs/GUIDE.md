@@ -211,7 +211,7 @@ The window is laid out from top to bottom:
    - If you change a setting or choose another file, a note says that the preview is out of date. It is recalculated only when you click the button again.
    - In album mode the preview normalizes the one file on its own; the export normalizes all files together.
 4. **Export / Cancel** at the bottom of the window, next to the number of parallel files and the status (ready, working, done, cancelled), with overall and per-file progress. Cancelling deletes partial files.
-   - Each file is saved **next to its original**: `recording.wav` → `recording-leveled-podcast-stereo.wav` (with a loaded preset, its file name is used).
+   - Each file is saved **next to its original**: `recording.wav` → `recording-leveled-podcast-stereo.wav` (with a loaded preset, its file name is used; the extension follows the output format chosen next to Export).
    - If output files already exist, a dialog asks: "Overwrite", "Skip existing" or "Cancel". Originals are never modified.
 5. **Result:** A table like the one on the console (section 2, column names translated), notes, "Save JSON report…" and "Open folder".
 
