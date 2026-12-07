@@ -61,7 +61,7 @@ Opus war zunächst über `ffmpeg` entschieden (2026-12-05) und ist seit dem 2026
 | ID | Feature | Prio | Aufwand | Risiko | Hinweise |
 |---|---|---|---|---|---|
 | B1 ✅ | Brummfilter 50/60 Hz + Harmonische, automatisch erkannt | P1 | S–M | niedrig | Pre-Chain ist vorbereitet |
-| B2 | KI-Rauschminderung für wechselnde Geräusche („Dynamic Denoiser“) | P1 | L | mittel | z. B. DeepFilterNet (Rust, MIT/Apache); Modellgröße, Tempo, Determinismus prüfen. Größte Qualitätslücke. |
+| B2 | KI-Rauschminderung für wechselnde Geräusche („Dynamic Denoiser“) | P1 | L | mittel | DeepFilterNet3 (Rust/tract, Code und Gewichte MIT/Apache, Modell ≈ 8 MB). Prototyp 2026-12-07: etwa 9,5-fache Echtzeit auf einem Kern, auf derselben Maschine bitgleich; an synthetischen Tests bei Klicks +11 dB SI-SDR gegenüber dem eigenen Entrauscher, bei gleichmäßigem Rauschen nur +0,6–1 dB. Hörtest an echten Aufnahmen und Entscheidung zum Vendoring (crates.io hat nur 0.2.5) stehen aus; nicht bitgleich zwischen Plattformen zu erwarten. |
 | B3 ✅ | De-Esser | P1 | S–M | niedrig | |
 | B4 | De-Plosive | P2 | M | mittel | baut auf der Griffgeräusch-Erkennung auf |
 | B5 | Enthallung (De-Reverb) | P2 | L | hoch | eventuell mit B2 durch ein Modell abgedeckt |
