@@ -17,7 +17,7 @@ Hum removal → high-pass → noise reduction + handling-noise reduction → lev
 - **Pause gate** (optional, off by default): Lowers speech pauses to a target level.
 - **Compressor:** Gently catches short loud passages (laughter, exclamations) before the limiter has to clamp hard.
 - **De-esser** (optional, off by default): Tames harsh sibilants (S, Sh, Z) in a narrow band. It acts only when the band is much louder than the rest of the signal, so voices and vowels stay untouched.
-- **Normalization:** Brings the integrated loudness (ITU-R BS.1770-4 / EBU R128) to the target, per file or as an album.
+- **Normalization:** Brings the integrated loudness (ITU-R BS.1770-4 / EBU R128) to the target, per file or as an album. Optionally the loudness of the speech only (dialog) or the RMS level (ACX/Audible) is used, and mono files can be measured as dual mono (section 6).
 - **True-peak limiter:** Keeps to the ceiling with 8× oversampling (default −1 dBTP).
 
 Input files are never modified.
@@ -130,6 +130,10 @@ Inputs can be individual audio files and folders (formats: section 9). With `-r`
 | `--preset <name or file.toml>` | `podcast-stereo` (default, natural, −16 LUFS), `podcast-kraeftig` (punchy: near-silent pauses, denser), `podcast-mono` (−19), `ebu-r128` (−23) or your own file |
 | `--target-lufs <LUFS>` | target loudness, e.g. `--target-lufs -18` |
 | `--ceiling-dbtp <dBTP>` | true-peak ceiling, e.g. `--ceiling-dbtp -2` |
+| `--ceiling-auto` | choose the ceiling by output format (lossless −1, MP3/AAC/Opus from 128 kbit/s −1.5, below −2 dBTP) |
+| `--measure integrated\|dialog\|rms` | what is brought to the target, see section 6 |
+| `--target-rms <dBFS>` | target for `--measure rms` (default −20) |
+| `--dual-mono` | measure mono files as if played from two speakers (−3 LU), see section 6 |
 | `--loudness-mode per-file\|album` | loudness per file (default) or one shared gain, see section 6 |
 | `--bit-depth same\|16\|24\|32f` | output bit depth (default `same`; 32-bit int inputs become 24 bit) |
 | `--format wav\|flac\|mp3\|m4a\|opus` | output format (default `wav`; only `m4a` needs `ffmpeg`) |
@@ -343,8 +347,12 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 | `loudness.enabled` | `true` | | normalization on/off |
 | `loudness.target_lufs` | −16 | −70 to −5 | target loudness |
 | `loudness.mode` | `per-file` | `per-file`, `album` | see section 6 |
+| `loudness.measure` | `integrated` | `integrated`, `dialog`, `rms` | what is brought to the target, see section 6 |
+| `loudness.target_rms_dbfs` | −20 | −40 to −5 | target for `rms` (dBFS) |
+| `loudness.dual_mono` | `false` | | measure mono files as dual mono (−3 LU) |
 | `limiter.enabled` | `true` | | limiter on/off |
 | `limiter.ceiling_dbtp` | −1 | −20–0 | true-peak ceiling |
+| `limiter.ceiling_auto` | `false` | | choose the ceiling by output format instead (−1, −1.5 or −2 dBTP) |
 | `limiter.lookahead_ms` | 5 | 0.5–50 | lookahead |
 | `limiter.release_ms` | 100 | 1–2000 | release time |
 | `limiter.oversampling` | 8 | 4, 8, 16 | oversampling of peak detection |
@@ -363,6 +371,22 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 **Album** (`--loudness-mode album`): All files of one run get the **same** gain, and their combined loudness reaches the target. Differences between the files are kept, e.g. a quieter intro compared with the main part. To do this, all files are analyzed first and rendered only afterwards. An album line with gain and album loudness appears above the table.
 
 Files with errors and skipped files (`--skip-existing`) don't count towards the album loudness.
+
+### What is measured (`--measure`)
+
+- **`integrated`** (default): the overall loudness of the file (EBU R128). Unchanged from earlier versions.
+- **`dialog`**: the loudness of the **speech sections only**. Music, noise and pauses don't count, so speech reaches the target even if a loud jingle is in the file. The speech sections are taken from the program's speech detection and measured one after the other; if no speech is found, the overall loudness is used and a note says so.
+- **`rms`**: the unweighted RMS level of the whole file in dBFS, as ACX/Audible require (−23 to −18 dBFS, peaks below −3 dB). Target: `--target-rms` (default −20). For ACX also set `--ceiling-dbtp -3`.
+
+With `dialog` and `rms` the report block `normalization` shows the measured value before and after and the target (LUFS or dBFS). The measured values `loudness_in` / `loudness_out` stay the overall loudness.
+
+### Dual mono
+
+A mono file counts as a single speaker in the EBU R128 measurement, so played from two speakers it is 3 LU louder than measured. With `--dual-mono` the target applies to that stereo playback: mono files are measured 3.01 LU lower. Stereo files are not affected. (The preset `podcast-mono` with −19 LUFS achieves the same by a fixed value.)
+
+### Automatic ceiling
+
+`--ceiling-auto` picks the true-peak ceiling by output format: WAV and FLAC −1 dBTP; MP3, AAC and Opus −1.5 dBTP from 128 kbit/s, below that −2 dBTP, because encoders overshoot more at low bitrates. A fixed `--ceiling-dbtp` replaces it.
 
 **Correction for heavy limiting:** When the limiter steps in, the loudness ends up slightly below the target. TIU Audio Leveler estimates this loss while measuring and compensates for it in the gain. If the finished file still misses the target by more than 0.3 LU, tiu-audio-leveler renders it again with an adjusted gain (in album mode, all files). This happens at most twice. Larger corrections (from 0.5 dB) are listed under "Hinweise" below the table.
 

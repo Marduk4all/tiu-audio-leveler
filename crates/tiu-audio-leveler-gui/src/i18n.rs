@@ -100,6 +100,9 @@ fn choice_en(de: &str) -> Option<&'static str> {
         "Opus" => "Opus",
         "60 Hz" => "60 Hz",
         "pro Datei" => "per file",
+        "Gesamtlautheit (LUFS)" => "overall loudness (LUFS)",
+        "Dialog-Lautheit (nur Sprache)" => "dialog loudness (speech only)",
+        "Effektivwert (RMS, dBFS)" => "RMS (dBFS)",
         "Album (ein Gain für alle)" => "album (one gain for all)",
         "wie Eingabe" => "same as input",
         "16 bit" => "16 bit",
@@ -300,6 +303,18 @@ fn param_en(key: &str) -> Option<(&'static str, &'static str)> {
             "Target loudness",
             "Overall loudness. Platforms usually normalize to −14 to −16 LUFS.",
         ),
+        "loudness.measure" => (
+            "Measurement",
+            "What is brought to the target. Dialog ignores music, noise and pauses; RMS matches ACX/Audible.",
+        ),
+        "loudness.target_rms_dbfs" => (
+            "Target RMS",
+            "Only with measurement “RMS”. ACX/Audible requires −23 to −18 dBFS; −20 is the middle.",
+        ),
+        "loudness.dual_mono" => (
+            "Dual mono",
+            "Measure mono files as if played from two speakers: the target then applies to stereo playback (mono measurement 3 LU quieter).",
+        ),
         "loudness.mode" => (
             "Mode",
             "Album only for episodes of one production; otherwise quiet files stay quiet.",
@@ -308,6 +323,10 @@ fn param_en(key: &str) -> Option<(&'static str, &'static str)> {
         "limiter.ceiling_dbtp" => (
             "Ceiling",
             "Upper limit for peaks. Higher relieves the limiter, but risks distortion after MP3/AAC.",
+        ),
+        "limiter.ceiling_auto" => (
+            "Automatic ceiling",
+            "Chooses the ceiling by output format: lossless −1 dBTP, MP3/AAC/Opus from 128 kbit/s −1.5, below that −2. Replaces the fixed ceiling.",
         ),
         "limiter.lookahead_ms" => ("Lookahead", "How far ahead the limiter looks."),
         "limiter.release_ms" => ("Release", "How fast the limiter lets go again."),

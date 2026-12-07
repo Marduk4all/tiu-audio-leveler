@@ -194,10 +194,23 @@ fn cmd_process(a: ProcessArgs, quiet: bool) -> Result<u8> {
     if let Some(m) = a.loudness_mode {
         settings.loudness.mode = m.into();
     }
+    if let Some(m) = a.measure {
+        settings.loudness.measure = m.into();
+    }
+    if let Some(t) = a.target_rms {
+        settings.loudness.target_rms_dbfs = t;
+    }
+    if a.dual_mono {
+        settings.loudness.dual_mono = true;
+    }
+    if a.ceiling_auto {
+        settings.limiter.ceiling_auto = true;
+    }
     if let Some(t) = a.target_lufs {
         settings.loudness.target_lufs = t;
     }
     if let Some(c) = a.ceiling_dbtp {
+        settings.limiter.ceiling_auto = false;
         settings.limiter.ceiling_dbtp = c;
     }
     if let Some(b) = a.bit_depth {
@@ -321,7 +334,11 @@ fn cmd_process(a: ProcessArgs, quiet: bool) -> Result<u8> {
         settings.output.format,
         &a.naming,
         &preset_label,
-        settings.loudness.target_lufs,
+        if settings.loudness.measure == tiu_audio_leveler_pipeline::LoudnessMeasure::Rms {
+            settings.loudness.target_rms_dbfs
+        } else {
+            settings.loudness.target_lufs
+        },
         a.overwrite,
         a.skip_existing,
     )?;

@@ -373,7 +373,41 @@ pub struct LoudnessSettings {
     pub target_lufs: f64,
     /// Jede Datei einzeln oder ein gemeinsamer Gain für alle (Album).
     pub mode: LoudnessMode,
+    /// Was gemessen und auf das Ziel gebracht wird.
+    pub measure: LoudnessMeasure,
+    /// Ziel bei `measure = rms` in dBFS (ACX/Audible: −23 bis −18).
+    pub target_rms_dbfs: f64,
+    /// Mono-Datei so messen, als käme sie aus zwei Lautsprechern (−3 LU
+    /// gegenüber der Mono-Messung nach BS.1770). Nur bei Mono-Ausgabe.
+    pub dual_mono: bool,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LoudnessMeasure {
+    /// Integrierte Lautheit (EBU R128, ITU-R BS.1770-4) über die ganze Datei.
+    Integrated,
+    /// Integrierte Lautheit nur über Sprachabschnitte (Musik, Geräusche und
+    /// Pausen zählen nicht).
+    Dialog,
+    /// Ungewichteter Effektivwert über die ganze Datei in dBFS (ACX/Audible).
+    Rms,
+}
+
+impl LoudnessSettings {
+    /// Das Ziel des Messwerts (LUFS bzw. bei RMS dBFS) für `channels`
+    /// Ausgabekanäle. Dual-Mono senkt das Ziel der Mono-Messung um 3,01 LU.
+    pub fn target(&self, channels: usize) -> f64 {
+        match self.measure {
+            LoudnessMeasure::Rms => self.target_rms_dbfs,
+            _ if self.dual_mono && channels == 1 => self.target_lufs - DUAL_MONO_OFFSET_LU,
+            _ => self.target_lufs,
+        }
+    }
+}
+
+/// 10·log10(2): Leistungsverdopplung beim Abspielen über zwei Lautsprecher.
+pub const DUAL_MONO_OFFSET_LU: f64 = 3.010_299_956_639_812;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -390,6 +424,8 @@ pub enum LoudnessMode {
 pub struct LimiterSettings {
     pub enabled: bool,
     pub ceiling_dbtp: f64,
+    /// Obergrenze automatisch nach Ausgabeformat wählen (statt `ceiling_dbtp`).
+    pub ceiling_auto: bool,
     pub lookahead_ms: f64,
     pub release_ms: f64,
     /// Oversampling der True-Peak-Detektion (mindestens 4).
@@ -466,6 +502,22 @@ impl OutputFormat {
     }
 }
 
+impl LimiterSettings {
+    /// Wirksame Obergrenze in dBTP. „Auto“ wählt nach Ausgabeformat: verlustfrei
+    /// −1; verlustbehaftet −1,5 ab 128 kbit/s, darunter −2 (Encoder überschwingen
+    /// bei niedrigen Bitraten stärker).
+    pub fn ceiling(&self, output: &OutputSettings) -> f64 {
+        if !self.ceiling_auto {
+            return self.ceiling_dbtp;
+        }
+        match output.format {
+            OutputFormat::Wav | OutputFormat::Flac => -1.0,
+            _ if output.bitrate_kbps >= 128 => -1.5,
+            _ => -2.0,
+        }
+    }
+}
+
 impl OutputSettings {
     /// Nachträgliche Wandlung der gerenderten WAV-Datei, falls nötig.
     pub fn encoding(&self) -> Option<Encoding> {
@@ -503,6 +555,9 @@ impl Default for LoudnessSettings {
             enabled: true,
             target_lufs: -16.0,
             mode: LoudnessMode::PerFile,
+            measure: LoudnessMeasure::Integrated,
+            target_rms_dbfs: -20.0,
+            dual_mono: false,
         }
     }
 }
@@ -512,6 +567,7 @@ impl Default for LimiterSettings {
         LimiterSettings {
             enabled: true,
             ceiling_dbtp: -1.0,
+            ceiling_auto: false,
             lookahead_ms: 5.0,
             release_ms: 100.0,
             oversampling: 8,
@@ -798,6 +854,12 @@ impl Settings {
             return Err(format!(
                 "loudness.target_lufs = {} liegt außerhalb von −70 … −5 LUFS",
                 l.target_lufs
+            ));
+        }
+        if !(-40.0..=-5.0).contains(&l.target_rms_dbfs) {
+            return Err(format!(
+                "loudness.target_rms_dbfs = {} liegt außerhalb von −40 … −5 dBFS",
+                l.target_rms_dbfs
             ));
         }
         if !BITRATES.contains(&self.output.bitrate_kbps) {

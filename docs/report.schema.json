@@ -351,6 +351,7 @@
         "gate",
         "compressor",
         "deesser",
+        "normalization",
         "normalization_gain_db",
         "loudness_correction_db",
         "limiter",
@@ -565,6 +566,16 @@
           "oneOf": [
             {
               "$ref": "#/$defs/deesser"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "normalization": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/normalization"
             },
             {
               "type": "null"
@@ -1090,7 +1101,10 @@
           "required": [
             "enabled",
             "target_lufs",
-            "mode"
+            "mode",
+            "measure",
+            "target_rms_dbfs",
+            "dual_mono"
           ],
           "properties": {
             "enabled": {
@@ -1104,6 +1118,19 @@
                 "per-file",
                 "album"
               ]
+            },
+            "measure": {
+              "enum": [
+                "integrated",
+                "dialog",
+                "rms"
+              ]
+            },
+            "target_rms_dbfs": {
+              "type": "number"
+            },
+            "dual_mono": {
+              "type": "boolean"
             }
           }
         },
@@ -1113,6 +1140,7 @@
           "required": [
             "enabled",
             "ceiling_dbtp",
+            "ceiling_auto",
             "lookahead_ms",
             "release_ms",
             "oversampling"
@@ -1123,6 +1151,9 @@
             },
             "ceiling_dbtp": {
               "type": "number"
+            },
+            "ceiling_auto": {
+              "type": "boolean"
             },
             "lookahead_ms": {
               "type": "number"
@@ -1291,6 +1322,41 @@
         }
       },
       "description": "De-Esser: Mittenfrequenz, größte Absenkung im Band, Anteil der Zeit mit Absenkung."
+    },
+    "normalization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "measure",
+        "before",
+        "after",
+        "target"
+      ],
+      "properties": {
+        "measure": {
+          "enum": [
+            "integrated",
+            "dialog",
+            "rms"
+          ]
+        },
+        "before": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "after": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "target": {
+          "type": "number"
+        }
+      },
+      "description": "Messwert der Normalisierung: LUFS bei integrated und dialog, dBFS bei rms. Dialog fällt ohne erkannte Sprache auf integrated zurück. Das Ziel ist bei Dual-Mono bereits um 3,01 LU gesenkt."
     }
   }
 }

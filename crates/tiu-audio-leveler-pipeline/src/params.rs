@@ -498,6 +498,34 @@ pub const PARAMS: &[ParamSpec] = &[
         true,
         "Album nur für Folgen einer Produktion; sonst bleiben leise Dateien leise."
     ),
+    p!(
+        "loudness.measure",
+        "Lautheit",
+        "Messung",
+        ParamKind::Choice(&[
+            ("integrated", "Gesamtlautheit (LUFS)"),
+            ("dialog", "Dialog-Lautheit (nur Sprache)"),
+            ("rms", "Effektivwert (RMS, dBFS)")
+        ]),
+        true,
+        "Was auf das Ziel gebracht wird. Dialog ignoriert Musik, Geräusche und Pausen; RMS entspricht ACX/Audible."
+    ),
+    p!(
+        "loudness.target_rms_dbfs",
+        "Lautheit",
+        "Ziel-RMS",
+        float(-40.0, -5.0, "dBFS", 1),
+        false,
+        "Nur bei Messung „RMS“. ACX/Audible verlangt −23 bis −18 dBFS; −20 liegt in der Mitte."
+    ),
+    p!(
+        "loudness.dual_mono",
+        "Lautheit",
+        "Dual-Mono",
+        ParamKind::Bool,
+        false,
+        "Mono-Dateien so messen, als kämen sie aus zwei Lautsprechern: Das Ziel gilt dann für die Wiedergabe in Stereo (Mono-Messung 3 LU leiser)."
+    ),
     // ---- Limiter
     p!(
         "limiter.enabled",
@@ -514,6 +542,14 @@ pub const PARAMS: &[ParamSpec] = &[
         float(-20.0, 0.0, "dBTP", 1),
         true,
         "Obergrenze für Spitzen. Höher entlastet den Limiter, riskiert aber Verzerrungen nach MP3/AAC."
+    ),
+    p!(
+        "limiter.ceiling_auto",
+        "Limiter",
+        "Obergrenze automatisch",
+        ParamKind::Bool,
+        false,
+        "Wählt die Obergrenze nach Ausgabeformat: verlustfrei −1 dBTP, MP3/AAC/Opus ab 128 kbit/s −1,5, darunter −2. Ersetzt die feste Obergrenze."
     ),
     p!(
         "limiter.lookahead_ms",

@@ -384,6 +384,11 @@ const PRESET_COMMENTS: &[(&str, &str)] = &[
     ),
     ("loudness.target_lufs", "Ziel-Lautheit"),
     (
+        "loudness.measure",
+        "integrated, dialog (nur Sprache) oder rms (ACX/Audible, Ziel loudness.target_rms_dbfs)",
+    ),
+    ("loudness.dual_mono", "Mono wie Stereo messen (−3 LU)"),
+    (
         "loudness.mode",
         "per-file oder album (ein Gain für alle Dateien)",
     ),

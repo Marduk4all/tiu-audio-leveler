@@ -163,6 +163,8 @@ pub struct FileReport {
     pub gate: Option<GateReport>,
     pub compressor: Option<CompressorReport>,
     pub deesser: Option<DeesserReport>,
+    /// Messwert und Ziel der Normalisierung.
+    pub normalization: Option<NormalizationReport>,
     /// Angewendeter Normalisierungs-Gain (inklusive Korrektur).
     pub normalization_gain_db: Option<f64>,
     /// Zusätzlicher Gain der Korrekturiteration, falls eine nötig war.
@@ -210,6 +212,20 @@ pub struct GateReport {
     pub attenuation_db: f64,
     /// Anteil der Zeit mit Absenkung (0–1).
     pub gated_fraction: f64,
+}
+
+/// Messwert der Normalisierung: LUFS (`integrated`, `dialog`) oder dBFS (`rms`).
+#[derive(Debug, Clone, Serialize)]
+pub struct NormalizationReport {
+    /// `integrated`, `dialog` oder `rms` (Dialog fällt ohne erkannte Sprache auf
+    /// `integrated` zurück).
+    pub measure: String,
+    /// Messwert vor dem Normalisierungs-Gain.
+    pub before: Option<f64>,
+    /// Messwert der fertigen Ausgabe.
+    pub after: Option<f64>,
+    /// Ziel (bei Dual-Mono bereits um 3,01 LU gesenkt).
+    pub target: f64,
 }
 
 /// De-Esser.

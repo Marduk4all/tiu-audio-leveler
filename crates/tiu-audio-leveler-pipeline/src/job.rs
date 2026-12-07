@@ -9,17 +9,18 @@
 //! 3. **Rendern**: Entrauschen → Leveler → Gain → True-Peak-Limiter → Dither → Datei.
 
 use crate::batch::run_batch;
+use crate::control::{ControlMeter, SpeechMask};
 use crate::denoise_stage::DenoiseStage;
 use crate::leveler_stage::LevelerStage;
 use crate::noise::{NoisePlan, plan_noise, save_profile};
 use crate::progress::{CancelToken, Pass, ProgressSink};
 use crate::report::{
     AlbumReport, CompressorReport, DeesserReport, DenoiseReport, FileReport, GateReport, HumReport,
-    InputInfo, KnockReport, LimiterReport, OutputInfo,
+    InputInfo, KnockReport, LimiterReport, NormalizationReport, OutputInfo,
 };
 use crate::settings::{
     BitDepth, DenoiseSettings, DitherMode, GainRuleSetting, HumHarmonics, LevelerSettings,
-    OutputFormat, Settings,
+    LoudnessMeasure, OutputFormat, Settings,
 };
 use crate::stages::{
     FilteredSource, MonoSource, PreChain, gate_mask, knock_bin_weights, knock_plan,
@@ -74,6 +75,8 @@ pub(crate) struct InputAnalysis {
     pub clip_runs: u64,
     pub dc_dbfs: Vec<Option<f64>>,
     pub features: Option<FrameFeatures>,
+    /// Zeitraster der Klassen: (Mitte des ersten Frames, Hop) in Samples.
+    pub frame_grid: Option<(i64, usize)>,
     pub classes: Vec<FrameClass>,
     pub minstat: Option<Vec<Vec<f32>>>,
     /// Erkanntes Netzbrummen (nur mit Brummfilter).
@@ -292,6 +295,9 @@ fn analysis_pass(
         clip_runs,
         dc_dbfs,
         hum,
+        frame_grid: features
+            .as_ref()
+            .map(|f| (f.hop as i64 - f.fft_size as i64 / 2, f.hop)),
         features,
         classes,
         minstat,
@@ -356,6 +362,7 @@ fn base_report(
         gate: None,
         compressor: None,
         deesser: None,
+        normalization: None,
         normalization_gain_db: None,
         loudness_correction_db: None,
         limiter: None,
@@ -374,6 +381,7 @@ fn base_report(
 /// Braucht die Einstellung die STFT-Analyse (VAD, Rauschprofil)?
 fn needs_analysis(settings: &Settings) -> bool {
     settings.denoise.enabled
+        || (settings.loudness.enabled && settings.loudness.measure == LoudnessMeasure::Dialog)
         || settings.leveler.active()
         || settings.compressor.active()
         || settings.gate.enabled
@@ -797,6 +805,7 @@ impl PauseMeter<'_> {
 fn measure_pass(
     src: &mut dyn AudioSource,
     path: &Path,
+    settings: &Settings,
     chain: &PreGain,
     mut pause: Option<PauseMeter>,
     probe: Option<(f64, LimiterParams)>,
@@ -814,7 +823,7 @@ fn measure_pass(
         + comp.as_ref().map_or(0, |c| c.latency()) as u64
         + esser.as_ref().map_or(0, |e| e.latency()) as u64;
     let leveler = chain.curve;
-    let mut meter = LoudnessMeter::new(ch, a.spec.sample_rate).map_err(analysis_err)?;
+    let mut meter = control_meter(settings, a)?;
     let mut out = vec![Vec::with_capacity(BLOCK_FRAMES); ch];
     let mut comp_buf = vec![Vec::with_capacity(BLOCK_FRAMES); ch];
     let mut esser_buf = vec![Vec::with_capacity(BLOCK_FRAMES); ch];
@@ -825,7 +834,7 @@ fn measure_pass(
         Some((g, p)) => Some((
             db_to_lin(g) as f32,
             TruePeakLimiter::new(ch, a.spec.sample_rate, p),
-            LoudnessMeter::new(ch, a.spec.sample_rate).map_err(analysis_err)?,
+            control_meter(settings, a)?,
             vec![Vec::with_capacity(BLOCK_FRAMES); ch],
             vec![Vec::with_capacity(BLOCK_FRAMES); ch],
         )),
@@ -870,7 +879,9 @@ fn measure_pass(
             if take > 0 {
                 let view: Vec<Vec<f32>> =
                     out.iter().map(|c| c[skip..skip + take].to_vec()).collect();
-                meter.add(&view, take).map_err(analysis_err)?;
+                meter
+                    .add(&view, take, fed as i64 + skip as i64 - latency as i64)
+                    .map_err(analysis_err)?;
                 if let Some(p) = pause.as_mut() {
                     p.add(out, skip, take, fed as i64 + skip as i64 - latency as i64);
                 }
@@ -887,14 +898,19 @@ fn measure_pass(
                         .iter()
                         .map(|c| c[skip..skip + take].to_vec())
                         .collect();
-                    m.add(&view, take).map_err(analysis_err)?;
+                    m.add(
+                        &view,
+                        take,
+                        fed as i64 + skip as i64 - (latency + probe_latency) as i64,
+                    )
+                    .map_err(analysis_err)?;
                 }
             }
             Ok(())
         },
     )?;
     let probe = match probe {
-        Some((_, _, m, _, _)) => m.stats().map_err(analysis_err)?.integrated_lufs,
+        Some((_, _, m, _, _)) => m.value(),
         None => None,
     };
     Ok(MeasureOut {
@@ -905,7 +921,7 @@ fn measure_pass(
 }
 
 struct MeasureOut {
-    meter: LoudnessMeter,
+    meter: ControlMeter,
     pause_db: Option<PauseLevel>,
     /// Lautheit nach geschätztem Gain und Limiter (Limiter-Probe).
     probe_lufs: Option<f64>,
@@ -913,7 +929,7 @@ struct MeasureOut {
 
 fn limiter_params(settings: &Settings) -> LimiterParams {
     LimiterParams {
-        ceiling_dbtp: settings.limiter.ceiling_dbtp,
+        ceiling_dbtp: settings.limiter.ceiling(&settings.output),
         lookahead_ms: settings.limiter.lookahead_ms,
         release_ms: settings.limiter.release_ms,
         oversampling: settings.limiter.oversampling,
@@ -1011,7 +1027,7 @@ struct PreparedFile {
     deesser: Option<DeesserParams>,
     warnings: Vec<String>,
     /// Messung nach allen Stufen vor dem Normalisierungs-Gain.
-    measured: LoudnessMeter,
+    measured: ControlMeter,
     /// Limiter-Probe aus Pass 2: (geschätzter Gain, Lautheit danach).
     probe: Option<(f64, f64)>,
 }
@@ -1019,7 +1035,7 @@ struct PreparedFile {
 impl PreparedFile {
     /// Integrierte Lautheit vor dem Normalisierungs-Gain.
     fn loudness_lufs(&self) -> Option<f64> {
-        self.measured.stats().ok().and_then(|s| s.integrated_lufs)
+        self.measured.value()
     }
 
     /// Mittlere Tiefe der Pausen-Absenkung für einen Normalisierungs-Gain
@@ -1055,12 +1071,42 @@ impl PreparedFile {
     }
 }
 
+/// Braucht der Messwert für die Normalisierung einen eigenen Messdurchgang
+/// (Dialog und RMS lassen sich nicht aus Pass 1 ableiten)?
+fn control_pass(settings: &Settings) -> bool {
+    settings.loudness.enabled && settings.loudness.measure != LoudnessMeasure::Integrated
+}
+
+/// Messart, die für diese Datei wirklich gilt (Dialog braucht erkannte Sprache).
+fn effective_measure(settings: &Settings, a: &InputAnalysis) -> LoudnessMeasure {
+    let m = settings.loudness.measure;
+    if m == LoudnessMeasure::Dialog
+        && (a.frame_grid.is_none() || !a.classes.contains(&FrameClass::Speech))
+    {
+        LoudnessMeasure::Integrated
+    } else {
+        m
+    }
+}
+
+fn control_meter(settings: &Settings, a: &InputAnalysis) -> Result<ControlMeter> {
+    let measure = effective_measure(settings, a);
+    let mask = a.frame_grid.map(|(first_center, hop)| SpeechMask {
+        classes: a.classes.clone(),
+        first_center,
+        hop,
+    });
+    ControlMeter::new(a.spec.channels as usize, a.spec.sample_rate, measure, mask)
+        .map_err(analysis_err)
+}
+
 /// Wie viele Durchgänge `prepare` braucht (für die Fortschrittsanzeige).
 fn prepare_passes(settings: &Settings) -> u32 {
     if needs_analysis(settings)
         || settings.highpass.enabled
         || settings.hum.enabled
         || settings.deesser.active()
+        || control_pass(settings)
     {
         2
     } else {
@@ -1123,6 +1169,12 @@ fn prepare(
     a.features = None;
     a.minstat = None;
     let mut warnings = Vec::new();
+    if settings.loudness.enabled
+        && settings.loudness.measure == LoudnessMeasure::Dialog
+        && effective_measure(settings, &a) != LoudnessMeasure::Dialog
+    {
+        warnings.push("keine Sprache erkannt; Dialog-Lautheit ersetzt durch Gesamtlautheit".into());
+    }
     let mut denoise_report = None;
     let mut noise_power = None;
     if let Some(p) = noise.filter(|_| d.enabled) {
@@ -1194,6 +1246,7 @@ fn prepare(
         || deesser.is_some()
         || gate_mask.is_some()
         || settings.highpass.enabled
+        || control_pass(settings)
         || a.hum.is_some();
     let mut probe_point = None;
     let (measured, gate) = if any_stage {
@@ -1223,14 +1276,18 @@ fn prepare(
             _ => None,
         };
         // Gain-Schätzung für die Limiter-Probe aus der Eingangslautheit.
-        let probe_gain = (probe && settings.loudness.enabled && settings.limiter.enabled)
+        let probe_gain = (probe
+            && settings.loudness.enabled
+            && settings.limiter.enabled
+            && settings.loudness.measure == LoudnessMeasure::Integrated)
             .then_some(a.loudness.integrated_lufs)
             .flatten()
-            .map(|i| settings.loudness.target_lufs - i);
+            .map(|i| settings.loudness.target(a.spec.channels as usize) - i);
         let mut fsrc = FilteredSource::new(src.as_mut(), settings, a.hum.as_ref());
         let m = measure_pass(
             &mut fsrc,
             input,
+            settings,
             &chain,
             pause,
             probe_gain.map(|g| (g, limiter_params(settings))),
@@ -1251,7 +1308,10 @@ fn prepare(
         if prepare_passes(settings) > 1 {
             progress.advance(id, Pass::Measure, total);
         }
-        (a.meter.take().expect("Messung aus Pass 1"), None)
+        (
+            ControlMeter::from_integrated(a.meter.take().expect("Messung aus Pass 1")),
+            None,
+        )
     };
     a.meter = None;
     Ok(PreparedFile {
@@ -1274,7 +1334,12 @@ fn prepare(
 }
 
 /// Normalisierungs-Gain aus gemessener Lautheit (mit Warnungen).
-fn normalization_gain(settings: &Settings, lufs: Option<f64>, warnings: &mut Vec<String>) -> f64 {
+fn normalization_gain(
+    settings: &Settings,
+    channels: usize,
+    lufs: Option<f64>,
+    warnings: &mut Vec<String>,
+) -> f64 {
     if !settings.loudness.enabled {
         return 0.0;
     }
@@ -1284,7 +1349,7 @@ fn normalization_gain(settings: &Settings, lufs: Option<f64>, warnings: &mut Vec
         );
         return 0.0;
     };
-    let gain_db = settings.loudness.target_lufs - i;
+    let gain_db = settings.loudness.target(channels) - i;
     if gain_db > 20.0 {
         warnings.push(format!(
             "sehr hohe Anhebung um {gain_db:.1} dB; Restrauschen wird entsprechend lauter"
@@ -1302,7 +1367,7 @@ struct DenoiseOut {
 }
 
 struct RenderOut {
-    meter: LoudnessMeter,
+    meter: ControlMeter,
     limiter: Option<LimiterReport>,
     clipped: u64,
     denoise: Option<DenoiseOut>,
@@ -1401,7 +1466,7 @@ fn render_pass(
     let mut dry_delay = delta_sink
         .as_ref()
         .map(|_| DelayLine::new(ch, dn_latency as usize));
-    let mut meter = LoudnessMeter::new(ch, a.spec.sample_rate).map_err(analysis_err)?;
+    let mut meter = control_meter(settings, a)?;
 
     let gain = db_to_lin(gain_db) as f32;
     let leveler = curve.as_ref();
@@ -1472,6 +1537,7 @@ fn render_pass(
             if take == 0 {
                 return Ok(());
             }
+            let first_sample = fed as i64 + skip as i64 - latency as i64;
             if skip > 0 {
                 for c in out.iter_mut() {
                     c.drain(..skip);
@@ -1481,7 +1547,7 @@ fn render_pass(
                 dt.apply(out, take);
             }
             sink.write(out, take).map_err(audio_err(output))?;
-            meter.add(out, take).map_err(analysis_err)?;
+            meter.add(out, take, first_sample).map_err(analysis_err)?;
             Ok(())
         },
     )?;
@@ -1524,7 +1590,7 @@ fn render_pass(
 /// Fertig gerenderte Datei: Report und Ausgangsmessung (für den Album-Modus).
 struct RenderedFile {
     report: FileReport,
-    meter: LoudnessMeter,
+    meter: ControlMeter,
 }
 
 /// Pass 3 mit festem Gain; mit `correct` folgt bei einer Abweichung vom Ziel
@@ -1544,7 +1610,7 @@ fn render(
 ) -> Result<RenderedFile> {
     let started = Instant::now();
     let mut gain_db = gain_db;
-    let target = settings.loudness.target_lufs;
+    let target = settings.loudness.target(prep.a.spec.channels as usize);
     // Für andere Formate und Metadaten zuerst eine WAV-Datei rendern und die
     // Ausgabe am Ende daraus fertigstellen.
     let encoding = settings.output.encoding();
@@ -1583,7 +1649,7 @@ fn render(
     )?;
     let mut loudness_out = out.meter.stats().map_err(analysis_err)?;
     if correcting {
-        while let Some(i) = loudness_out.integrated_lufs {
+        while let Some(i) = out.meter.value() {
             let Some(next) = corr.next(gain_db, i) else {
                 break;
             };
@@ -1622,10 +1688,7 @@ fn render(
             out.clipped
         ));
     }
-    if let (true, Some(i)) = (
-        correct && settings.loudness.enabled,
-        loudness_out.integrated_lufs,
-    ) {
+    if let (true, Some(i)) = (correct && settings.loudness.enabled, out.meter.value()) {
         let dev = i - target;
         if dev.abs() > CORRECTION_THRESHOLD_LU {
             warnings.push(format!(
@@ -1700,6 +1763,17 @@ fn render(
         },
         clipped_samples: out.clipped,
     });
+    report.normalization = settings.loudness.enabled.then(|| NormalizationReport {
+        measure: match effective_measure(settings, &prep.a) {
+            LoudnessMeasure::Integrated => "integrated",
+            LoudnessMeasure::Dialog => "dialog",
+            LoudnessMeasure::Rms => "rms",
+        }
+        .to_string(),
+        before: prep.loudness_lufs(),
+        after: out.meter.value(),
+        target,
+    });
     report.loudness_out = Some(loudness_out);
     report.sync_check = sync_check;
     Ok(RenderedFile {
@@ -1731,7 +1805,12 @@ pub fn process_file(
     progress.file_started(id, frames, prepare_passes(settings) + 1);
     let prep = prepare(&source, settings, opts, true, id, progress, cancel)?;
     let mut warnings = Vec::new();
-    let gain = normalization_gain(settings, prep.loudness_lufs(), &mut warnings);
+    let gain = normalization_gain(
+        settings,
+        prep.a.spec.channels as usize,
+        prep.loudness_lufs(),
+        &mut warnings,
+    );
     let r = render(
         &prep, output, settings, opts, gain, true, warnings, id, progress, cancel,
     )?;
@@ -1775,11 +1854,10 @@ pub fn process_album(
     let loudness_in = if ok.is_empty() || cancel.is_cancelled() {
         None
     } else {
-        LoudnessMeter::integrated_multiple(ok.iter().map(|p| &p.measured))
-            .ok()
-            .flatten()
+        ControlMeter::value_multiple(ok.iter().map(|p| &p.measured))
     };
-    let mut gain_db = normalization_gain(settings, loudness_in, &mut album_warnings);
+    let channels = ok.first().map_or(1, |p| p.a.spec.channels as usize);
+    let mut gain_db = normalization_gain(settings, channels, loudness_in, &mut album_warnings);
     if ok.len() < n && !cancel.is_cancelled() {
         album_warnings.push(format!(
             "{} von {n} Dateien fehlgeschlagen; sie zählen nicht zur Album-Lautheit",
@@ -1821,7 +1899,7 @@ pub fn process_album(
     };
 
     let measure_out = |r: &[Option<Result<RenderedFile>>]| {
-        let meters: Vec<&LoudnessMeter> = r
+        let meters: Vec<&ControlMeter> = r
             .iter()
             .filter_map(|x| x.as_ref()?.as_ref().ok())
             .map(|f| &f.meter)
@@ -1829,14 +1907,12 @@ pub fn process_album(
         if meters.is_empty() {
             None
         } else {
-            LoudnessMeter::integrated_multiple(meters.into_iter())
-                .ok()
-                .flatten()
+            ControlMeter::value_multiple(meters.into_iter())
         }
     };
     let mut rendered = render_all(gain_db, &[]);
     let mut loudness_out = measure_out(&rendered);
-    let target = settings.loudness.target_lufs;
+    let target = settings.loudness.target(channels);
     let mut corr = Corrector::new(target, gain_db);
     while settings.loudness.enabled && settings.limiter.enabled && !cancel.is_cancelled() {
         let Some(next) = loudness_out.and_then(|i| corr.next(gain_db, i)) else {

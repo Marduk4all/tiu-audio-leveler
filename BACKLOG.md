@@ -70,7 +70,7 @@ Opus war zunächst über `ffmpeg` entschieden (2026-12-05) und ist seit dem 2026
 | B8 | Musik/Sprache unterscheiden, Musik anders leveln | P1 | L | mittel | schützt Jingles vor Rauschminderung und Pumpen |
 | B9 | Leveler-Modi: Kompressorstufen, Broadcast-Grenzen (MaxLRA, MaxS, MaxM) | P2 | M | niedrig | |
 | B10 | Mehrere Rauschprofile pro Datei | P2 | M | mittel | entfällt weitgehend, wenn B2 gut ist |
-| B11 | Normalisierung nach Dialog-Lautheit und RMS (ACX/Audible), Dual-Mono, Peak „Auto“ | P2 | S–M | niedrig | |
+| B11 ✅ | Normalisierung nach Dialog-Lautheit und RMS (ACX/Audible), Dual-Mono, Peak „Auto“ | P2 | S–M | niedrig | |
 | B12 | Sprache isolieren (alles außer Stimme entfernen) | P3 | M | mittel | nach B2 |
 | B13 | Bandbreitenerweiterung, „Studio Voice“ (Stimme rekonstruieren) | – | XL | hoch | generative Modelle, verfälscht möglicherweise das Original |
 

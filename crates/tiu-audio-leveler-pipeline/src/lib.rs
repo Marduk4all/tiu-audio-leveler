@@ -13,6 +13,7 @@
 //! GUI dieselbe API nutzen.
 
 mod batch;
+mod control;
 mod denoise_stage;
 mod job;
 mod leveler_stage;
@@ -34,14 +35,14 @@ pub use params::{PARAM_GROUPS, PARAMS, ParamKind, ParamSpec, lookup, param, sett
 pub use progress::{CancelToken, NoProgress, Pass, ProgressSink};
 pub use report::{
     AlbumReport, CompressorReport, DeesserReport, DenoiseReport, FileReport, GateReport, HumReport,
-    InputInfo, KnockReport, LimiterReport, OutputInfo, SyncPoint, SyncReport,
+    InputInfo, KnockReport, LimiterReport, NormalizationReport, OutputInfo, SyncPoint, SyncReport,
 };
 pub use settings::{
     BITRATES, BitDepth, CompressorSettings, DeesserSettings, DenoiseSettings, DitherMode, FftSize,
     GainRuleSetting, GateSettings, HighpassSettings, HumFrequency, HumHarmonics, HumSettings,
-    KnockSettings, LevelerSettings, LimiterSettings, LoudnessMode, LoudnessSettings, OutputFormat,
-    OutputSettings, PRESET_NAMES, PRESET_SCHEMA_VERSION, ProfileSettings, Settings,
-    StatisticSetting, preset_description,
+    KnockSettings, LevelerSettings, LimiterSettings, LoudnessMeasure, LoudnessMode,
+    LoudnessSettings, OutputFormat, OutputSettings, PRESET_NAMES, PRESET_SCHEMA_VERSION,
+    ProfileSettings, Settings, StatisticSetting, preset_description,
 };
 pub use tiu_audio_leveler_analysis::{LevelerStats, LoudnessStats, NoiseProfile, ProfileSource};
 pub use tiu_audio_leveler_io::{Metadata, metadata_fields};
