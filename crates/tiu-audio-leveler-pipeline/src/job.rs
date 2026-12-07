@@ -18,7 +18,8 @@ use crate::report::{
     KnockReport, LimiterReport, OutputInfo,
 };
 use crate::settings::{
-    BitDepth, DenoiseSettings, DitherMode, GainRuleSetting, LevelerSettings, OutputFormat, Settings,
+    BitDepth, DenoiseSettings, DitherMode, GainRuleSetting, HumHarmonics, LevelerSettings,
+    OutputFormat, Settings,
 };
 use crate::stages::{
     FilteredSource, MonoSource, PreChain, gate_mask, knock_bin_weights, knock_plan,
@@ -156,7 +157,10 @@ fn detect_hum(
         }
         detector.push(&window);
     }
-    Ok(detector.finish(settings.hum.frequency.forced_hz()))
+    Ok(detector.finish(
+        settings.hum.frequency.forced_hz(),
+        settings.hum.harmonics == HumHarmonics::All,
+    ))
 }
 
 fn hum_report(a: &InputAnalysis) -> Option<HumReport> {
@@ -206,6 +210,9 @@ fn analysis_pass(
     let mut pre = Some(PreChain::new(spec, settings, hum.as_ref()))
         .filter(|p| stft.is_some() && !p.is_empty());
     let mut filtered = vec![Vec::with_capacity(BLOCK_FRAMES); ch];
+    if let Some(p) = pre.as_mut() {
+        p.prime_from(&mut *src).map_err(audio_err(path))?;
+    }
 
     src.seek(0).map_err(audio_err(path))?;
     loop {

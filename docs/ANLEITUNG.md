@@ -287,6 +287,7 @@ tiu-audio-leveler process a.wav -o fertig/ --set denoise.reduction_db=15 --set l
 |---|---|---|---|
 | `hum.enabled` | `true` | | Brummfilter an/aus |
 | `hum.frequency` | `auto` | `auto`, `50`, `60` | `auto` filtert nur bei erkanntem Brummen |
+| `hum.harmonics` | `detected` | `detected`, `all` | `detected` filtert die im Material gemessenen Harmonischen; `all` filtert bei erkanntem Brummen alle Vielfachen bis 1 kHz |
 | `hum.bandwidth_hz` | 2 | 0,5–10 | Breite jeder Kerbe (Hz) |
 | `highpass.enabled` | `true` | | Hochpass an/aus |
 | `highpass.frequency_hz` | 70 | 20–200 | Grenzfrequenz (Hz) |

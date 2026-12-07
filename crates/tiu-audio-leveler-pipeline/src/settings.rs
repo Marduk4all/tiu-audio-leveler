@@ -26,6 +26,8 @@ pub struct Settings {
 pub struct HumSettings {
     pub enabled: bool,
     pub frequency: HumFrequency,
+    /// Welche Harmonischen gefiltert werden.
+    pub harmonics: HumHarmonics,
     /// Breite jeder Kerbe bei −3 dB.
     pub bandwidth_hz: f64,
 }
@@ -39,6 +41,15 @@ pub enum HumFrequency {
     Hz50,
     #[serde(rename = "60")]
     Hz60,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HumHarmonics {
+    /// Die im Material gemessenen Harmonischen.
+    Detected,
+    /// Alle Vielfachen der Netzfrequenz bis 1 kHz, sobald Brummen erkannt ist.
+    All,
 }
 
 impl HumFrequency {
@@ -56,6 +67,7 @@ impl Default for HumSettings {
         HumSettings {
             enabled: true,
             frequency: HumFrequency::Auto,
+            harmonics: HumHarmonics::Detected,
             bandwidth_hz: 2.0,
         }
     }

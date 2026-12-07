@@ -2,7 +2,7 @@
 
 Stand: 2026-12-05, Ausgangsversion 0.3.0. Status: Version 0.4 (A1, A2, A3, A5, B1) als v0.4.0 veröffentlicht (2026-12-07); alles andere ist Planung.
 
-**Offen aus 0.4:** Hörtest des Brummfilters an echten Aufnahmen; Release-Bau auf Windows und Linux prüfen (LAME wird aus C-Quellen übersetzt); LGPL-Pflichten vor der Veröffentlichung rechtlich prüfen; Videoeingabe bleibt bei A7.
+**Offen aus 0.4:** Hörtest des Brummfilters an echten Aufnahmen; LGPL-Pflichten für LAME rechtlich prüfen (hätte vor dem Release geschehen sollen); Videoeingabe bleibt bei A7. Erledigt: Release-Bau auf Windows und Linux (v0.4.0).
 
 ## Bewertung
 
