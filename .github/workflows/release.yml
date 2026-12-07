@@ -123,7 +123,7 @@ jobs:
             [ -f "$f" ] && cp "$f" "dist/$name/"
           done
           cp README.md README.de.md LICENSE-MIT LICENSE-APACHE "dist/$name/"
-          [ -f "dist/$name/tiu-audio-leveler-gui$x" ] && cp -r licenses "dist/$name/"
+          cp -r licenses "dist/$name/"
           cp docs/ANLEITUNG.md docs/GUIDE.md docs/report.schema.json "dist/$name/"
           cd dist
           if [[ "${{ matrix.target }}" == *windows* ]]; then

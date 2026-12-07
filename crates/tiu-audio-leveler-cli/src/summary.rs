@@ -186,6 +186,9 @@ pub fn print_summary(results: &[FileOutcome]) {
                         r.display
                     ));
                 }
+                if let Some(s) = &report.sync_check {
+                    notes.push(format!("  {}: {}", r.display, s.summary(false)));
+                }
                 for warn in &report.warnings {
                     notes.push(format!("  {}: {warn}", r.display));
                 }
@@ -315,6 +318,10 @@ pub fn print_album(a: &AlbumReport) {
 /// Kurzbeschreibungen der Regler für `preset show` (PLAN 4.5).
 const PRESET_COMMENTS: &[(&str, &str)] = &[
     (
+        "hum.frequency",
+        "Netzbrummen: auto = nur wenn erkannt, 50 oder 60 = immer filtern",
+    ),
+    (
         "highpass.frequency_hz",
         "Rumpeln/Trittschall weg; ab ≈ 100 Hz verlieren tiefe Stimmen Wärme",
     ),
@@ -373,7 +380,12 @@ const PRESET_COMMENTS: &[(&str, &str)] = &[
         "per-file oder album (ein Gain für alle Dateien)",
     ),
     ("limiter.ceiling_dbtp", "Obergrenze für Spitzen"),
-    ("output.bit_depth", "same, 16, 24 oder 32f"),
+    (
+        "output.format",
+        "wav, flac, mp3, m4a oder opus (m4a: ffmpeg)",
+    ),
+    ("output.bitrate_kbps", "64–320, nur mp3, m4a, opus"),
+    ("output.bit_depth", "same, 16, 24 oder 32f (wav, flac)"),
 ];
 
 /// Ergänzt die TOML-Ausgabe von `preset show` um Kommentare.

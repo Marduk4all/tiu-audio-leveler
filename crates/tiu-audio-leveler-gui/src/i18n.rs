@@ -67,6 +67,7 @@ impl Lang {
 
 fn group_en(de: &str) -> Option<&'static str> {
     Some(match de {
+        "Brummfilter" => "Hum removal",
         "Hochpass" => "High-pass",
         "Rauschreduktion" => "Noise reduction",
         "Knackser" => "Handling noise",
@@ -87,6 +88,14 @@ fn choice_en(de: &str) -> Option<&'static str> {
         "getrimmtes Mittel" => "trimmed mean",
         "Mittel" => "mean",
         "Median" => "median",
+        "automatisch" => "automatic",
+        "50 Hz" => "50 Hz",
+        "WAV" => "WAV",
+        "FLAC" => "FLAC",
+        "MP3" => "MP3",
+        "AAC (M4A)" => "AAC (M4A)",
+        "Opus" => "Opus",
+        "60 Hz" => "60 Hz",
         "pro Datei" => "per file",
         "Album (ein Gain für alle)" => "album (one gain for all)",
         "wie Eingabe" => "same as input",
@@ -112,6 +121,18 @@ fn preset_en(name: &str) -> &'static str {
 
 fn param_en(key: &str) -> Option<(&'static str, &'static str)> {
     Some(match key {
+        "hum.enabled" => (
+            "Hum removal on",
+            "Removes mains hum with narrow filters. With “automatic” only if hum is detected.",
+        ),
+        "hum.frequency" => (
+            "Mains frequency",
+            "50 Hz in Europe, 60 Hz in the Americas. A fixed choice always filters.",
+        ),
+        "hum.bandwidth_hz" => (
+            "Filter width",
+            "Width of each notch. Wider = tolerates drifting hum, removes more of the signal.",
+        ),
         "highpass.enabled" => (
             "High-pass on",
             "Removes rumble and footstep noise below the cutoff frequency.",
@@ -270,6 +291,18 @@ fn param_en(key: &str) -> Option<(&'static str, &'static str)> {
         "limiter.oversampling" => (
             "Oversampling",
             "Accuracy of peak detection between samples.",
+        ),
+        "output.format" => (
+            "File format",
+            "WAV and FLAC are lossless, MP3, AAC and Opus are smaller. AAC needs an installed ffmpeg.",
+        ),
+        "output.bitrate_kbps" => (
+            "Bitrate (kbit/s)",
+            "For MP3, AAC and Opus only. Higher = better quality, larger file.",
+        ),
+        "output.mono" => (
+            "Mix down to mono",
+            "Mixes stereo to mono before processing; the loudness target applies to the mono file.",
         ),
         "output.bit_depth" => ("Bit depth", "“same as input” turns 32-bit int into 24 bit."),
         "output.dither" => ("Dither", "TPDF dither when reducing the bit depth."),

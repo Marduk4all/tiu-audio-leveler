@@ -77,9 +77,11 @@ Es gibt das Programm als **Desktop-App** (macOS, Windows, Linux) und als **Komma
 | **Presets** | `podcast-stereo`, `podcast-mono`, `podcast-kraeftig`, `ebu-r128`, dazu eigene TOML-Presets, die App und Kommandozeile gemeinsam nutzen. |
 | **Reports** | Tabelle in der Konsole und JSON-Report (mit Schema) mit Lautheit, True Peak, LRA, Rauschpegel und Gain-Änderungen je Datei. |
 | **Sicher** | Verändert nie die Originale, schreibt keine halbfertigen Dateien, liefert bei gleicher Eingabe byte-identische Ergebnisse und verarbeitet auch stundenlange Dateien mit nahezu konstantem Speicherbedarf. |
-| **Formate** | WAV und RF64 als Ein- und Ausgabe: 16/24/32 bit int, 32 bit float, Mono und Stereo, übliche Abtastraten. |
+| **Formate** | Eingabe: WAV/RF64, MP3, M4A/AAC/ALAC, FLAC, OGG Vorbis, Opus, AIFF. Ausgabe: WAV, FLAC, MP3, Opus eingebaut; AAC (M4A) braucht ein installiertes `ffmpeg`. |
+| **Metadaten** | Titel, Autor, Album, Cover usw. werden übernommen und lassen sich ändern. |
+| **Brummfilter** | Erkennt 50/60-Hz-Netzbrummen und entfernt es mit schmalen Filtern. |
 
-**Verarbeitungskette:** Hochpass → Rauschreduktion + Knackser-Absenkung → Leveler (+ Pausen-Absenkung) → Kompressor → Lautheitsnormalisierung → True-Peak-Limiter.
+**Verarbeitungskette:** Brummfilter → Hochpass → Rauschreduktion + Knackser-Absenkung → Leveler (+ Pausen-Absenkung) → Kompressor → Lautheitsnormalisierung → True-Peak-Limiter.
 
 ### Lautheitsziele im Überblick
 
@@ -161,7 +163,7 @@ Alle Optionen erklärt die [Bedienungsanleitung](docs/ANLEITUNG.md#3-befehle).
 
 ### Video-Ablauf mit ffmpeg
 
-TIU Audio Leveler liest und schreibt WAV. Bei einer Videodatei holst du den Ton erst heraus, bearbeitest ihn und setzt ihn wieder ein:
+TIU Audio Leveler liest und schreibt Audiodateien, noch keine Videos. Bei einer Videodatei holst du den Ton erst heraus, bearbeitest ihn und setzt ihn wieder ein:
 
 ```bash
 # 1. Ton als 24-bit-WAV herauslösen
@@ -223,4 +225,4 @@ Weitere Projekte desselben Autors: [TIU Compressed PDF](https://marduk4all.githu
 
 ## Lizenz
 
-Wahlweise unter [MIT](LICENSE-MIT) oder [Apache-2.0](LICENSE-APACHE). Die Desktop-App enthält Schriften unter eigenen Lizenzen, siehe [licenses/](licenses/).
+Wahlweise unter [MIT](LICENSE-MIT) oder [Apache-2.0](LICENSE-APACHE). Die Programme enthalten Fremdbestandteile unter eigenen Lizenzen: [Symphonia](https://github.com/pdeljanov/Symphonia) (MPL 2.0) zum Lesen der Audioformate, LAME (LGPL) für MP3 und in der Desktop-App Schriften, siehe [licenses/](licenses/).

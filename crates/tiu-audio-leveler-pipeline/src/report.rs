@@ -55,6 +55,92 @@ pub struct DenoiseReport {
     pub profile_saved: Option<PathBuf>,
 }
 
+/// Eingriff des Brummfilters.
+#[derive(Debug, Clone, Serialize)]
+pub struct HumReport {
+    /// Netzfrequenz: 50 oder 60.
+    pub base_hz: u32,
+    /// Gemessene Grundfrequenz.
+    pub fundamental_hz: f64,
+    /// Frequenzen der Kerbfilter.
+    pub frequencies_hz: Vec<f64>,
+    /// Größter gemessener Überstand über dem Umfeld.
+    pub prominence_db: f64,
+}
+
+/// Eine Messstelle der Synchronitätsprüfung.
+#[derive(Debug, Clone, Serialize)]
+pub struct SyncPoint {
+    /// Stelle in der Datei (Sekunden).
+    pub at_s: f64,
+    /// Versatz der fertigen Datei gegenüber dem Render in Samples
+    /// (nur bei gleicher Samplerate), positiv = Ton später.
+    pub offset_samples: Option<f64>,
+    /// Derselbe Versatz in Millisekunden.
+    pub offset_ms: f64,
+}
+
+/// Ergebnis der Prüfung nach dem Export: Liegt die fertige Datei zeitlich auf
+/// dem Render? Nur bei Formaten mit Encoder (FLAC, MP3, M4A, Opus).
+#[derive(Debug, Clone, Serialize)]
+pub struct SyncReport {
+    /// `waveform` (gleiche Samplerate, Samples genau) oder `envelope`
+    /// (geänderte Samplerate, etwa 0,1 ms genau).
+    pub method: String,
+    /// Gemessene Stellen; leer, wenn die Datei zu kurz oder zu leise war.
+    pub points: Vec<SyncPoint>,
+    /// Größter Betrag des Versatzes in Millisekunden.
+    pub max_offset_ms: Option<f64>,
+    /// Längenabweichung in Frames der fertigen Datei (positiv = länger).
+    pub length_diff_samples: f64,
+    /// Kein Befund: Versatz und Länge innerhalb der Toleranz.
+    pub ok: bool,
+}
+
+impl SyncReport {
+    /// Einzeiler für Kommandozeile und App.
+    pub fn summary(&self, english: bool) -> String {
+        let t = |de: &str, en: &str| if english { en } else { de }.to_string();
+        if self.points.is_empty() {
+            return t(
+                "Synchronitätsprüfung: nicht messbar (Datei zu kurz oder zu leise)",
+                "Sync check: not measurable (file too short or too quiet)",
+            );
+        }
+        let precise = self.method == "waveform";
+        let worst = if precise {
+            let samples = self
+                .points
+                .iter()
+                .filter_map(|p| p.offset_samples)
+                .fold(0.0f64, |m, v| m.max(v.abs()));
+            format!("{samples:.1} {}", t("Samples", "samples"))
+        } else {
+            format!("{:.2} ms", self.max_offset_ms.unwrap_or(0.0))
+        };
+        let result = if self.ok {
+            t("kein Drift", "no drift")
+        } else {
+            t("ABWEICHUNG", "DEVIATION")
+        };
+        let method = if precise {
+            t("Wellenform", "waveform")
+        } else {
+            t("Hüllkurve", "envelope")
+        };
+        format!(
+            "{} ({method}, {} {}): {} {worst}, {} {:+.0} {} – {result}",
+            t("Synchronitätsprüfung", "Sync check"),
+            self.points.len(),
+            t("Stellen", "points"),
+            t("größte Abweichung", "largest offset"),
+            t("Länge", "length"),
+            self.length_diff_samples,
+            t("Samples", "samples"),
+        )
+    }
+}
+
 /// Bericht für eine Datei. Felder, die ein Durchgang nicht ermittelt, sind `None`.
 #[derive(Debug, Clone, Serialize)]
 pub struct FileReport {
@@ -65,6 +151,10 @@ pub struct FileReport {
     pub input_clip_runs: u64,
     /// Gleichspannungsanteil je Kanal in dBFS (nur gemeldet, wenn > −50 dBFS).
     pub dc_offset_dbfs: Vec<Option<f64>>,
+    /// Gefiltertes Netzbrummen, falls der Brummfilter eingegriffen hat.
+    pub hum: Option<HumReport>,
+    /// Prüfung der fertigen Datei gegen den Render (nur mit Encoder).
+    pub sync_check: Option<SyncReport>,
     /// Grenzfrequenz des Hochpasses (Hz), falls aktiv.
     pub highpass_hz: Option<f64>,
     pub denoise: Option<DenoiseReport>,

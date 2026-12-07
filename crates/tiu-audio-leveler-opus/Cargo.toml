@@ -1,0 +1,22 @@
+[package]
+name = "tiu-audio-leveler-opus"
+description = "TIU Audio Leveler: safe wrapper around a pure-Rust build of libopus (encoder and decoder)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+authors.workspace = true
+
+[dependencies]
+unsafe-libopus = "0.2.0"
+thiserror.workspace = true
+
+# Einzige Crate des Projekts mit `unsafe`: Die Opus-Bibliothek ist eine
+# c2rust-Übersetzung von libopus mit Zeiger-Schnittstelle. Alles Unsichere
+# bleibt in dieser kleinen Hülle; die übrigen Crates behalten `forbid`.
+[lints.rust]
+unsafe_code = "allow"

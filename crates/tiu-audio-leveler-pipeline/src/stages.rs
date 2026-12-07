@@ -1,37 +1,93 @@
-//! Bausteine aus Phase 5 (PLAN 3.11–3.13): Hochpass-Quelle, Kurven für die
+//! Pre-Chain (Brummfilter, Hochpass) und Bausteine aus Phase 5: Kurven für die
 //! Störgeräusch-Absenkung und die Pausen-Absenkung.
 //!
 //! Alle Kurven haben eine Stützstelle je STFT-Frame der Analyse (gleiche
 //! Indizes wie die VAD-Klassen und die Leveler-Kurve).
 
-use crate::settings::{GateSettings, HighpassSettings};
+use crate::settings::{GateSettings, Settings};
 use tiu_audio_leveler_analysis::FrameClass;
-use tiu_audio_leveler_dsp::Highpass;
+use tiu_audio_leveler_dsp::{Highpass, HumFilter, HumPlan};
 use tiu_audio_leveler_io::{AudioSource, AudioSpec};
 
-/// Einschwingzeit des Hochpasses vor einer Seek-Position (Profil-Nachlesen).
+/// Einschwingzeit vor einer Seek-Position (Profil-Nachlesen). Die schmalen
+/// Kerben des Brummfilters brauchen deutlich länger als der Hochpass.
 const PREROLL_S: f64 = 0.1;
+const PREROLL_HUM_S: f64 = 1.5;
 
-/// Liest eine Quelle durch den Hochpass. Seeks starten 100 ms früher und
-/// verwerfen den Vorlauf, damit der Filter eingeschwungen ist.
+/// Filter vor allen anderen Stufen: Brummfilter, dann Hochpass.
+pub(crate) struct PreChain {
+    hum: Option<HumFilter>,
+    hp: Option<Highpass>,
+}
+
+impl PreChain {
+    pub fn new(spec: AudioSpec, settings: &Settings, hum: Option<&HumPlan>) -> Self {
+        let ch = spec.channels as usize;
+        PreChain {
+            hum: hum.map(|p| {
+                HumFilter::new(
+                    ch,
+                    spec.sample_rate,
+                    &p.frequencies_hz,
+                    settings.hum.bandwidth_hz,
+                )
+            }),
+            hp: settings
+                .highpass
+                .enabled
+                .then(|| Highpass::new(ch, spec.sample_rate, settings.highpass.frequency_hz)),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.hum.is_none() && self.hp.is_none()
+    }
+
+    pub fn process(&mut self, buf: &mut [Vec<f32>], frames: usize) {
+        if let Some(f) = self.hum.as_mut() {
+            f.process(buf, frames);
+        }
+        if let Some(f) = self.hp.as_mut() {
+            f.process(buf, frames);
+        }
+    }
+
+    fn reset(&mut self) {
+        if let Some(f) = self.hum.as_mut() {
+            f.reset();
+        }
+        if let Some(f) = self.hp.as_mut() {
+            f.reset();
+        }
+    }
+
+    fn preroll_s(&self) -> f64 {
+        if self.hum.is_some() {
+            PREROLL_HUM_S
+        } else {
+            PREROLL_S
+        }
+    }
+}
+
+/// Liest eine Quelle durch die Pre-Chain. Seeks starten früher und verwerfen
+/// den Vorlauf, damit die Filter eingeschwungen sind.
 pub(crate) struct FilteredSource<'a> {
     inner: &'a mut dyn AudioSource,
-    hp: Option<Highpass>,
+    chain: PreChain,
     preroll: u64,
     scratch: Vec<Vec<f32>>,
 }
 
 impl<'a> FilteredSource<'a> {
-    pub fn new(inner: &'a mut dyn AudioSource, s: &HighpassSettings) -> Self {
+    pub fn new(inner: &'a mut dyn AudioSource, settings: &Settings, hum: Option<&HumPlan>) -> Self {
         let spec = inner.spec();
-        let hp = s
-            .enabled
-            .then(|| Highpass::new(spec.channels as usize, spec.sample_rate, s.frequency_hz));
+        let chain = PreChain::new(spec, settings, hum);
         FilteredSource {
-            preroll: (PREROLL_S * spec.sample_rate as f64) as u64,
+            preroll: (chain.preroll_s() * spec.sample_rate as f64) as u64,
             scratch: vec![Vec::new(); spec.channels as usize],
             inner,
-            hp,
+            chain,
         }
     }
 }
@@ -51,29 +107,79 @@ impl AudioSource for FilteredSource<'_> {
         max_frames: usize,
     ) -> tiu_audio_leveler_io::Result<usize> {
         let n = self.inner.read(out, max_frames)?;
-        if let Some(h) = self.hp.as_mut() {
-            h.process(out, n);
-        }
+        self.chain.process(out, n);
         Ok(n)
     }
 
     fn seek(&mut self, frame: u64) -> tiu_audio_leveler_io::Result<()> {
-        let Some(h) = self.hp.as_mut() else {
+        if self.chain.is_empty() {
             return self.inner.seek(frame);
-        };
+        }
         let start = frame.saturating_sub(self.preroll);
         self.inner.seek(start)?;
-        h.reset();
+        self.chain.reset();
         let mut left = (frame - start) as usize;
         while left > 0 {
             let n = self.inner.read(&mut self.scratch, left.min(8192))?;
             if n == 0 {
                 break;
             }
-            h.process(&mut self.scratch, n);
+            self.chain.process(&mut self.scratch, n);
             left -= n;
         }
         Ok(())
+    }
+}
+
+/// Mischt eine Stereoquelle zu Mono (Mittelwert beider Kanäle).
+pub(crate) struct MonoSource {
+    inner: Box<dyn AudioSource>,
+    buf: Vec<Vec<f32>>,
+}
+
+impl MonoSource {
+    pub fn new(inner: Box<dyn AudioSource>) -> Self {
+        MonoSource {
+            buf: vec![Vec::new(); inner.spec().channels as usize],
+            inner,
+        }
+    }
+}
+
+impl AudioSource for MonoSource {
+    fn spec(&self) -> AudioSpec {
+        AudioSpec {
+            channels: 1,
+            ..self.inner.spec()
+        }
+    }
+
+    fn total_frames(&self) -> u64 {
+        self.inner.total_frames()
+    }
+
+    fn read(
+        &mut self,
+        out: &mut [Vec<f32>],
+        max_frames: usize,
+    ) -> tiu_audio_leveler_io::Result<usize> {
+        let n = self.inner.read(&mut self.buf, max_frames)?;
+        let scale = 1.0 / self.buf.len() as f32;
+        out[0].clear();
+        out[0].extend((0..n).map(|i| self.buf.iter().map(|c| c[i]).sum::<f32>() * scale));
+        Ok(n)
+    }
+
+    fn seek(&mut self, frame: u64) -> tiu_audio_leveler_io::Result<()> {
+        self.inner.seek(frame)
+    }
+
+    fn codec(&self) -> Option<&str> {
+        self.inner.codec()
+    }
+
+    fn warnings(&self) -> &[String] {
+        self.inner.warnings()
     }
 }
 

@@ -2,13 +2,14 @@
 
 **English** · [Deutsch](ANLEITUNG.md)
 
-TIU Audio Leveler (desktop app) and `tiu-audio-leveler` (command line) process speech recordings (WAV) in batches, offline and without any further installation:
+TIU Audio Leveler (desktop app) and `tiu-audio-leveler` (command line) process speech recordings in batches, offline and without any further installation:
 
 ```
-High-pass → noise reduction + handling-noise reduction → leveler (+ pause gate)
+Hum removal → high-pass → noise reduction + handling-noise reduction → leveler (+ pause gate)
           → compressor → loudness normalization → true-peak limiter → output
 ```
 
+- **Hum removal:** Detects mains hum (50 or 60 Hz and harmonics) and removes it with narrow notch filters. Without detected hum nothing is changed.
 - **High-pass:** Removes rumble and footstep noise below about 70 Hz.
 - **Noise reduction:** The noise profile is taken automatically from the quietest pauses of each file and subtracted spectrally.
 - **Handling-noise reduction:** Detects handling noise and knocks (low-frequency disturbances without speech content) and reduces the lows there. The leveler does not boost them.
@@ -119,7 +120,7 @@ Below the table are notes ("Hinweise"), e.g. about clipped inputs, the pause gat
 | `tiu-audio-leveler preset list` | list built-in presets |
 | `tiu-audio-leveler preset show <name or file.toml>` | print a preset in full as TOML |
 
-Inputs can be individual WAV files and folders. With `-r`, subfolders are included and the folder structure is kept in the output. All commands accept `-q` (no output except errors) and `--help`.
+Inputs can be individual audio files and folders (formats: section 9). With `-r`, subfolders are included and the folder structure is kept in the output. All commands accept `-q` (no output except errors) and `--help`.
 
 ### Important options for `process`
 
@@ -130,6 +131,13 @@ Inputs can be individual WAV files and folders. With `-r`, subfolders are includ
 | `--ceiling-dbtp <dBTP>` | true-peak ceiling, e.g. `--ceiling-dbtp -2` |
 | `--loudness-mode per-file\|album` | loudness per file (default) or one shared gain, see section 6 |
 | `--bit-depth same\|16\|24\|32f` | output bit depth (default `same`; 32-bit int inputs become 24 bit) |
+| `--format wav\|flac\|mp3\|m4a\|opus` | output format (default `wav`; only `m4a` needs `ffmpeg`) |
+| `--bitrate <kbit/s>` | bitrate for MP3, AAC and Opus: 64, 96, 128, 160, 192 (default), 256, 320 |
+| `--mono` | mix stereo down to mono before processing |
+| `--meta FIELD=VALUE` | set metadata, can be repeated: `title`, `artist`, `album`, `album-artist`, `genre`, `date`, `comment`, `track`, `track-total`, `disc`, `composer`, `copyright`, `publisher`, `language` |
+| `--cover <image>` | embed a JPEG or PNG cover |
+| `--no-metadata` | don't copy metadata from the input |
+| `--hum auto\|50\|60`, `--no-hum` | hum removal: only when detected (default), always at 50/60 Hz, or off |
 | `--reduction-db <dB>` | maximum noise reduction (default 12) |
 | `--leveler-strength <0–130>` | leveler strength in percent (default 130; above 100 overcorrects) |
 | `--highpass <Hz>` | high-pass frequency (default 70) |
@@ -188,7 +196,8 @@ The window is laid out from top to bottom:
 
 1. **Input:** "Add files…" and "Add folder…", or drag files and folders into the window. "Include subfolders" is the same as `-r`.
    - The list shows the file names; hover over one to see the full path.
-   - Below it you see how many WAV files were found.
+   - Below it you see how many audio files were found.
+   - Under **"Metadata"** you can set title, artist, album, genre, date, comment and a cover. Empty fields are taken from each input file; filled ones apply to all files.
    - Already exported files (`-leveled-` in the name) are skipped when importing a folder. If you add one individually, it is processed.
 2. **Settings:**
    - Choose a preset, load your own preset, or save the current values as a preset. The saved file also works with `tiu-audio-leveler --preset`.
@@ -283,6 +292,9 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 
 | Key | Default | Range | Meaning |
 |---|---|---|---|
+| `hum.enabled` | `true` | | hum removal on/off |
+| `hum.frequency` | `auto` | `auto`, `50`, `60` | `auto` filters only when hum is detected |
+| `hum.bandwidth_hz` | 2 | 0.5–10 | width of each notch (Hz) |
 | `highpass.enabled` | `true` | | high-pass on/off |
 | `highpass.frequency_hz` | 70 | 20–200 | cutoff frequency (Hz) |
 | `denoise.enabled` | `true` | | noise reduction on/off (without it, no handling-noise reduction either) |
@@ -328,6 +340,9 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 | `limiter.lookahead_ms` | 5 | 0.5–50 | lookahead |
 | `limiter.release_ms` | 100 | 1–2000 | release time |
 | `limiter.oversampling` | 8 | 4, 8, 16 | oversampling of peak detection |
+| `output.format` | `wav` | `wav`, `flac`, `mp3`, `m4a`, `opus` | output format |
+| `output.bitrate_kbps` | 192 | 64–320 (fixed steps) | MP3, AAC, Opus only |
+| `output.mono` | `false` | | mix down to mono |
 | `output.bit_depth` | `same` | `same`, `16`, `24`, `32f` | bit depth |
 | `output.dither` | `auto` | `auto`, `on`, `off` | TPDF dither (`auto`: only at 16 bit) |
 
@@ -377,14 +392,38 @@ The same input, settings and binary produce byte-identical outputs. Between diff
 
 ## 9. Formats and limits
 
-- **Input:** WAV and RF64, PCM 16/24/32-bit int and 32-bit float, mono and stereo, common sample rates (tested with 16–96 kHz).
-- **Output:** WAV with 16/24 bit or 32-bit float. From 4 GiB, RF64 is written automatically.
+- **Input:** WAV and RF64 (PCM 16/24/32-bit int, 32-bit float), MP3, M4A/M4B (AAC, ALAC), AAC, FLAC, OGG Vorbis, AIFF and Opus; mono and stereo, common sample rates. Video files are not supported yet.
+- **Output:** WAV (16/24 bit or 32-bit float, RF64 from 4 GiB), FLAC (16/24 bit), MP3 and Opus are built in. AAC (M4A) needs an installed `ffmpeg`: it is looked for next to the program, on the search path and in the usual places (macOS: Homebrew, MacPorts). On Windows put `ffmpeg.exe` next to the program or on the `PATH`. If it is missing, AAC is greyed out in the app. Opus converts other sample rates to 48 kHz.
+- **Decoding:** Inputs other than WAV are first decoded into a temporary WAV file, which needs free space in the system's temp folder (up to about 1.4 GB per hour of stereo audio). It is deleted afterwards.
+- **Lossy output:** Encoding to MP3, AAC or Opus can raise the true peak slightly. The reported loudness and peak refer to the signal before encoding. For a safer margin use `--ceiling-dbtp -1.5` or `-2`.
+- **Metadata:** Title, artist, album, genre, date, comment, track numbers and cover are copied from the input. Not supported in WAV files over 4 GiB. BWF `bext`, iXML and markers are not preserved yet.
 - **Long files:** Memory use is nearly constant; a 3-hour stereo file needs about 100 MB. In album mode, about 10 MB per hour of audio per file stays in memory until rendering.
 - **Speed:** On a current computer about 55× real time per file with all stages (measured on a 1-hour stereo file). Very short files with a subsequent loudness correction are slower. Several files run in parallel.
 - **Cannot be repaired:** Inputs that are already clipped. They are detected and reported.
 - **Known quirks:**
   - Music and jingles are leveled too.
   - A changing microphone distance within a phrase is only evened out slowly. This is a deliberate compromise against "pumping".
+
+### Audio/video sync
+
+The output is as long as the input and not shifted in time; processing adds no
+latency. MP3, M4A and Opus carry the information players need to remove the
+encoder delay. Software that ignores it plays such files a few milliseconds
+late: for video editing, **WAV** is the safe format.
+
+Delay information is honoured on input too (MP3 with a LAME header, M4A with an
+edit list or `iTunSMPB`). If the edit list of an MP4/M4A file starts the audio
+track later, the output begins with the corresponding amount of silence.
+
+Two kinds of source do not state their delay: raw AAC (`.aac`) and MP3 without
+a LAME header. They may be late by about 20–45 ms; the program prints a notice.
+Time codes from Broadcast WAV files (`bext`) are not carried over.
+
+After every export to MP3, M4A, Opus or FLAC the program decodes the finished
+file and compares it with the render at three loud places. If it is off by 1
+sample or more (0.5 ms or more when the sample rate changes) or the length is
+wrong by more than 2 samples, a notice shows the measured offset (positive =
+audio late). The result is always shown (notes in the command line, its own line in the app) and stored in the JSON report (`sync_check`), even when everything is fine; a deviation adds the warning.
 
 ---
 

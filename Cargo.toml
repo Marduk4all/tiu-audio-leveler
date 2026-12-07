@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
@@ -21,6 +21,7 @@ tiu-audio-leveler-pipeline = { path = "crates/tiu-audio-leveler-pipeline" }
 tiu-audio-leveler-testkit = { path = "crates/tiu-audio-leveler-testkit" }
 tiu-audio-leveler-cli = { path = "crates/tiu-audio-leveler-cli" }
 tiu-audio-leveler-playback = { path = "crates/tiu-audio-leveler-playback" }
+tiu-audio-leveler-opus = { path = "crates/tiu-audio-leveler-opus" }
 
 ebur128 = "0.1.11"
 realfft = "3.5"

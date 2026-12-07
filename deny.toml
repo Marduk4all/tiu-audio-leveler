@@ -1,5 +1,6 @@
 # cargo-deny: Lizenzen und Sicherheitsmeldungen der Abhängigkeiten prüfen.
-# Projektlizenz: MIT OR Apache-2.0 – nur permissive Lizenzen erlaubt.
+# Projektlizenz: MIT OR Apache-2.0. Nur permissive Lizenzen, mit zwei bewussten
+# Ausnahmen für die Audioformate (entschieden am 2026-12-05).
 
 [graph]
 all-features = true
@@ -12,6 +13,8 @@ yanked = "deny"
 version = 2
 allow = [
     "MIT",
+    "MPL-2.0",         # symphonia (Dekoder), unverändert genutzt; Hinweis im README
+    "LGPL-3.0",        # mp3lame-encoder/-sys (LAME), Hinweis im README
     "MIT-0",           # borrow-or-share (nur Test-Abhängigkeit jsonschema)
     "BSL-1.0",         # clipboard-win, error-code (GUI unter Windows, über egui)
     "OFL-1.1",         # eingebettete Schriften der GUI (epaint_default_fonts), Text in licenses/

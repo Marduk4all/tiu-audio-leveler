@@ -7,6 +7,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use tiu_audio_leveler_io::Input;
+use tiu_audio_leveler_pipeline::OutputFormat;
 use tiu_audio_leveler_pipeline::{CancelToken, JobOptions, ProgressSink, Settings, process_file};
 
 /// Zeitauflösung der Wellenform: eine Spalte je 2 ms (fein genug, um beim
@@ -108,6 +110,8 @@ pub struct Preview {
     pub true_peak_out: Option<f64>,
     /// Bearbeitete Fassung (temporär).
     pub output: Arc<TempFile>,
+    /// Hält ein dekodiertes Original bereit (Abhören ohne erneutes Dekodieren).
+    pub source: Input,
 }
 
 impl Preview {
@@ -186,11 +190,15 @@ pub fn compute(
     progress: &dyn ProgressSink,
     cancel: &CancelToken,
 ) -> Result<Preview, String> {
+    let source = Input::prepare(input, &|| cancel.is_cancelled()).map_err(|e| e.to_string())?;
     let tmp = TempFile::new();
+    // Die Vorschau ist immer WAV; das Zielformat kommt erst beim Export.
+    let mut preview_settings = settings.clone();
+    preview_settings.output.format = OutputFormat::Wav;
     let report = process_file(
         input,
         tmp.path(),
-        settings,
+        &preview_settings,
         &JobOptions::default(),
         0,
         progress,
@@ -211,6 +219,7 @@ pub fn compute(
         lufs_out: report.loudness_out.as_ref().and_then(|l| l.integrated_lufs),
         true_peak_out: report.loudness_out.as_ref().and_then(|l| l.true_peak_dbtp),
         output: Arc::new(tmp),
+        source,
     })
 }
 

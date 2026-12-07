@@ -73,7 +73,8 @@ macro_rules! p {
 }
 
 /// Gruppen in Reihenfolge der Kette.
-pub const PARAM_GROUPS: [&str; 9] = [
+pub const PARAM_GROUPS: [&str; 10] = [
+    "Brummfilter",
     "Hochpass",
     "Rauschreduktion",
     "Knackser",
@@ -87,6 +88,31 @@ pub const PARAM_GROUPS: [&str; 9] = [
 
 /// Alle Einstellungen.
 pub const PARAMS: &[ParamSpec] = &[
+    // ---- Brummfilter
+    p!(
+        "hum.enabled",
+        "Brummfilter",
+        "Brummfilter an",
+        ParamKind::Bool,
+        true,
+        "Entfernt Netzbrummen mit schmalen Filtern. Bei „automatisch“ nur, wenn Brummen erkannt wird."
+    ),
+    p!(
+        "hum.frequency",
+        "Brummfilter",
+        "Netzfrequenz",
+        ParamKind::Choice(&[("auto", "automatisch"), ("50", "50 Hz"), ("60", "60 Hz")]),
+        true,
+        "50 Hz in Europa, 60 Hz in Amerika. Fest gewählt wird immer gefiltert."
+    ),
+    p!(
+        "hum.bandwidth_hz",
+        "Brummfilter",
+        "Filterbreite",
+        float(0.5, 10.0, "Hz", 1),
+        false,
+        "Breite jeder Kerbe. Breiter = verzeiht schwankendes Brummen, nimmt mehr Nutzsignal mit."
+    ),
     // ---- Hochpass
     p!(
         "highpass.enabled",
@@ -472,6 +498,36 @@ pub const PARAMS: &[ParamSpec] = &[
         "Genauigkeit der Spitzenerkennung zwischen den Samples."
     ),
     // ---- Ausgabe
+    p!(
+        "output.format",
+        "Ausgabe",
+        "Dateiformat",
+        ParamKind::Choice(&[
+            ("wav", "WAV"),
+            ("flac", "FLAC"),
+            ("mp3", "MP3"),
+            ("m4a", "AAC (M4A)"),
+            ("opus", "Opus")
+        ]),
+        true,
+        "WAV und FLAC sind verlustfrei, MP3, AAC und Opus kleiner. AAC braucht ein installiertes ffmpeg."
+    ),
+    p!(
+        "output.bitrate_kbps",
+        "Ausgabe",
+        "Bitrate (kbit/s)",
+        ParamKind::IntChoice(&[64, 96, 128, 160, 192, 256, 320]),
+        true,
+        "Nur für MP3, AAC und Opus. Höher = bessere Qualität, größere Datei."
+    ),
+    p!(
+        "output.mono",
+        "Ausgabe",
+        "Auf Mono mischen",
+        ParamKind::Bool,
+        true,
+        "Mischt Stereo vor der Bearbeitung auf Mono; die Ziel-Lautheit gilt für die Monodatei."
+    ),
     p!(
         "output.bit_depth",
         "Ausgabe",

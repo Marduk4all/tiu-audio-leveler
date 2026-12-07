@@ -77,9 +77,11 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 | **Presets** | `podcast-stereo`, `podcast-mono`, `podcast-kraeftig` (punchy), `ebu-r128`, plus your own TOML presets that the app and the command line share. |
 | **Reports** | Console table and JSON report (with schema) with loudness, true peak, LRA, noise level and gain changes per file. |
 | **Safe** | Never modifies originals, writes no half-finished files, gives byte-identical results for the same input, and handles files several hours long with nearly constant memory use. |
-| **Formats** | WAV and RF64 input and output: 16/24/32-bit int, 32-bit float, mono and stereo, common sample rates. |
+| **Formats** | Input: WAV/RF64, MP3, M4A/AAC/ALAC, FLAC, OGG Vorbis, Opus, AIFF. Output: WAV, FLAC, MP3, Opus built in; AAC (M4A) needs an installed `ffmpeg`. |
+| **Metadata** | Title, artist, album, cover and more are copied to the output and can be edited. |
+| **Hum removal** | Detects 50/60 Hz mains hum and removes it with narrow filters. |
 
-**Processing chain:** high-pass → noise reduction + handling-noise reduction → leveler (+ pause gate) → compressor → loudness normalization → true-peak limiter.
+**Processing chain:** hum removal → high-pass → noise reduction + handling-noise reduction → leveler (+ pause gate) → compressor → loudness normalization → true-peak limiter.
 
 ### Loudness targets at a glance
 
@@ -161,7 +163,7 @@ The command-line tool's messages and tables are in German. All options are expla
 
 ### Video workflow with ffmpeg
 
-TIU Audio Leveler reads and writes WAV. For a video file, take the audio out first, process it, and put it back:
+TIU Audio Leveler reads and writes audio files, not video yet. For a video file, take the audio out first, process it, and put it back:
 
 ```bash
 # 1. Extract the audio as 24-bit WAV
@@ -223,4 +225,4 @@ More projects by the same author: [TIU Compressed PDF](https://marduk4all.github
 
 ## License
 
-Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. The desktop app embeds fonts under their own licenses, see [licenses/](licenses/).
+Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. The programs include third-party components under their own licenses: [Symphonia](https://github.com/pdeljanov/Symphonia) (MPL 2.0) for reading audio formats, LAME (LGPL) for MP3, and fonts in the desktop app, see [licenses/](licenses/).

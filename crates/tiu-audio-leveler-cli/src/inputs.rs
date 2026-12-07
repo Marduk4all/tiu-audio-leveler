@@ -3,6 +3,8 @@
 use anyhow::{Context, Result, bail};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use tiu_audio_leveler_io::INPUT_EXTENSIONS;
+use tiu_audio_leveler_pipeline::OutputFormat;
 
 pub struct InputFile {
     pub path: PathBuf,
@@ -24,10 +26,21 @@ impl Job {
     }
 }
 
-fn is_wav(p: &Path) -> bool {
+fn has_extension(p: &Path, list: &[&str]) -> bool {
     p.extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("wav") || e.eq_ignore_ascii_case("wave"))
+        .is_some_and(|e| list.iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
+/// Endung der Ausgabe nach dem Zielformat; WAV-Eingaben behalten bei
+/// WAV-Ausgabe ihre Schreibweise.
+pub fn output_extension(input: &Path, format: OutputFormat) -> String {
+    match input.extension().and_then(|e| e.to_str()) {
+        Some(e) if format == OutputFormat::Wav && has_extension(input, &["wav", "wave"]) => {
+            format!(".{e}")
+        }
+        _ => format!(".{}", format.extension()),
+    }
 }
 
 fn walk(dir: &Path, recursive: bool, out: &mut Vec<PathBuf>) -> Result<()> {
@@ -45,7 +58,7 @@ fn walk(dir: &Path, recursive: bool, out: &mut Vec<PathBuf>) -> Result<()> {
             if recursive {
                 walk(&p, recursive, out)?;
             }
-        } else if is_wav(&p) {
+        } else if has_extension(&p, &INPUT_EXTENSIONS) {
             out.push(p);
         }
     }
@@ -62,7 +75,7 @@ pub fn collect_inputs(args: &[PathBuf], recursive: bool) -> Result<Vec<InputFile
             walk(arg, recursive, &mut found)?;
             if found.is_empty() {
                 eprintln!(
-                    "Hinweis: keine WAV-Dateien in {}{}",
+                    "Hinweis: keine Audiodateien in {}{}",
                     arg.display(),
                     if recursive {
                         ""
@@ -83,7 +96,7 @@ pub fn collect_inputs(args: &[PathBuf], recursive: bool) -> Result<Vec<InputFile
         }
     }
     if files.is_empty() {
-        bail!("keine WAV-Dateien gefunden");
+        bail!("keine Audiodateien gefunden");
     }
     Ok(files)
 }
@@ -126,7 +139,7 @@ pub fn render_name(
         bail!("unbekannter Platzhalter im Benennungsschema „{template}“");
     }
     if Path::new(&name).extension().is_none() {
-        return Ok(format!("{name}.wav"));
+        return Ok(format!("{name}{}", ext.to_ascii_lowercase()));
     }
     Ok(name)
 }
@@ -139,9 +152,11 @@ fn same_file(a: &Path, b: &Path) -> bool {
 }
 
 /// Ausgabepfade bestimmen und alle Konflikte **vor** dem Start prüfen.
+#[allow(clippy::too_many_arguments)]
 pub fn plan_outputs(
     files: Vec<InputFile>,
     out_dir: &Path,
+    format: OutputFormat,
     template: &str,
     preset: &str,
     lufs: f64,
@@ -153,11 +168,7 @@ pub fn plan_outputs(
     let mut existing = Vec::new();
     for f in files {
         let stem = f.rel.file_stem().and_then(|s| s.to_str()).unwrap_or("out");
-        let ext = f
-            .rel
-            .extension()
-            .and_then(|s| s.to_str())
-            .map_or(String::from(".wav"), |e| format!(".{e}"));
+        let ext = output_extension(&f.rel, format);
         let name = render_name(template, stem, &ext, preset, lufs)?;
         let parent = f.rel.parent().unwrap_or(Path::new(""));
         let output = out_dir.join(parent).join(name);

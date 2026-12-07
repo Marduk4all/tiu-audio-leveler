@@ -16,6 +16,7 @@ tiu-audio-leveler-dsp.workspace = true
 tiu-audio-leveler-analysis.workspace = true
 tiu-audio-leveler-io.workspace = true
 rayon.workspace = true
+realfft.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

@@ -14,14 +14,15 @@ use crate::leveler_stage::LevelerStage;
 use crate::noise::{NoisePlan, plan_noise, save_profile};
 use crate::progress::{CancelToken, Pass, ProgressSink};
 use crate::report::{
-    AlbumReport, CompressorReport, DenoiseReport, FileReport, GateReport, InputInfo, KnockReport,
-    LimiterReport, OutputInfo,
+    AlbumReport, CompressorReport, DenoiseReport, FileReport, GateReport, HumReport, InputInfo,
+    KnockReport, LimiterReport, OutputInfo,
 };
 use crate::settings::{
-    BitDepth, DenoiseSettings, DitherMode, GainRuleSetting, HighpassSettings, LevelerSettings,
-    Settings,
+    BitDepth, DenoiseSettings, DitherMode, GainRuleSetting, LevelerSettings, OutputFormat, Settings,
 };
-use crate::stages::{FilteredSource, gate_mask, knock_bin_weights, knock_plan};
+use crate::stages::{
+    FilteredSource, MonoSource, PreChain, gate_mask, knock_bin_weights, knock_plan,
+};
 use crate::{BLOCK_FRAMES, PipelineError, Result};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -32,10 +33,13 @@ use tiu_audio_leveler_analysis::{
     leveler_curve,
 };
 use tiu_audio_leveler_dsp::{
-    Compressor, CompressorParams, CompressorStats, DelayLine, DenoiseParams, GainRule, Highpass,
-    LimiterParams, StftEngine, TpdfDither, TruePeakLimiter, apply_gain, db_to_lin,
+    Compressor, CompressorParams, CompressorStats, DelayLine, DenoiseParams, GainRule, HumDetector,
+    HumPlan, LimiterParams, StftEngine, TpdfDither, TruePeakLimiter, apply_gain, db_to_lin,
+    hum_window,
 };
-use tiu_audio_leveler_io::{AudioSink, AudioSource, AudioSpec, SampleFormat};
+use tiu_audio_leveler_io::{
+    AudioSink, AudioSource, AudioSpec, Encoding, Input, IoError, Metadata, SampleFormat,
+};
 
 /// Ab dieser Aussteuerung gilt ein Sample als „an der Grenze“ (1 LSB bei 16 bit).
 const CLIP_LEVEL: f32 = 1.0 - 1.0 / 32768.0;
@@ -53,17 +57,26 @@ pub struct JobOptions {
     pub save_profile_dir: Option<PathBuf>,
     /// Entfernten Anteil als `<ausgabe>.delta.wav` (32 bit float) schreiben.
     pub export_delta: bool,
+    /// Vorgaben für alle Ausgaben; sie ergänzen die Metadaten der Eingabe.
+    pub metadata: Metadata,
+    /// Metadaten der Eingabe nicht übernehmen.
+    pub drop_input_metadata: bool,
 }
 
 pub(crate) struct InputAnalysis {
     pub spec: AudioSpec,
     pub frames: u64,
+    /// Quellformat, wenn die Eingabe dekodiert wurde.
+    pub codec: Option<String>,
+    pub decode_warnings: Vec<String>,
     pub loudness: LoudnessStats,
     pub clip_runs: u64,
     pub dc_dbfs: Vec<Option<f64>>,
     pub features: Option<FrameFeatures>,
     pub classes: Vec<FrameClass>,
     pub minstat: Option<Vec<Vec<f32>>>,
+    /// Erkanntes Netzbrummen (nur mit Brummfilter).
+    pub hum: Option<HumPlan>,
     /// Messung aus Pass 1 (für den Album-Modus ohne Pass 2).
     pub meter: Option<LoudnessMeter>,
 }
@@ -79,12 +92,80 @@ fn analysis_err(e: impl std::fmt::Display) -> PipelineError {
     PipelineError::Analysis(e.to_string())
 }
 
-fn open(path: &Path) -> Result<Box<dyn AudioSource>> {
-    tiu_audio_leveler_io::open_source(path).map_err(audio_err(path))
+/// Eingabe vorbereiten (dekodiert Nicht-WAV-Formate einmal).
+fn prepare_input(path: &Path, cancel: &CancelToken) -> Result<Input> {
+    Input::prepare(path, &|| cancel.is_cancelled()).map_err(|e| match e {
+        IoError::Cancelled => PipelineError::Cancelled,
+        e => audio_err(path)(e),
+    })
+}
+
+/// Quelle für die Verarbeitung, bei Bedarf auf Mono gemischt.
+fn open(input: &Input, settings: &Settings) -> Result<Box<dyn AudioSource>> {
+    let src = input.open().map_err(audio_err(input.path()))?;
+    Ok(if settings.output.mono && src.spec().channels > 1 {
+        Box::new(MonoSource::new(src))
+    } else {
+        src
+    })
 }
 
 fn fft_size_for(d: &DenoiseSettings, rate: u32) -> usize {
     d.fft_size.resolve(rate)
+}
+
+/// Höchstzahl der Fenster, die gleichmäßig verteilt auf Brummen geprüft werden.
+const HUM_MAX_WINDOWS: u64 = 240;
+
+/// Netzbrummen suchen (Stichproben über die ganze Datei, konstanter Aufwand).
+fn detect_hum(
+    src: &mut dyn AudioSource,
+    path: &Path,
+    settings: &Settings,
+    cancel: &CancelToken,
+) -> Result<Option<HumPlan>> {
+    if !settings.hum.enabled {
+        return Ok(None);
+    }
+    let spec = src.spec();
+    let size = hum_window(spec.sample_rate);
+    let available = src.total_frames() / size as u64;
+    let count = available.min(HUM_MAX_WINDOWS);
+    let mut detector = HumDetector::new(spec.sample_rate);
+    let mut window = vec![Vec::with_capacity(size); spec.channels as usize];
+    let mut block = window.clone();
+    for i in 0..count {
+        if cancel.is_cancelled() {
+            return Err(PipelineError::Cancelled);
+        }
+        src.seek(i * available / count * size as u64)
+            .map_err(audio_err(path))?;
+        window.iter_mut().for_each(Vec::clear);
+        let mut left = size;
+        while left > 0 {
+            let n = src
+                .read(&mut block, left.min(BLOCK_FRAMES))
+                .map_err(audio_err(path))?;
+            if n == 0 {
+                break;
+            }
+            for (w, b) in window.iter_mut().zip(&block) {
+                w.extend_from_slice(&b[..n]);
+            }
+            left -= n;
+        }
+        detector.push(&window);
+    }
+    Ok(detector.finish(settings.hum.frequency.forced_hz()))
+}
+
+fn hum_report(a: &InputAnalysis) -> Option<HumReport> {
+    a.hum.as_ref().map(|p| HumReport {
+        base_hz: p.base_hz,
+        fundamental_hz: p.fundamental_hz,
+        frequencies_hz: p.frequencies_hz.clone(),
+        prominence_db: p.prominence_db,
+    })
 }
 
 /// Pass 1: Eingabe messen; mit `stft_size` zusätzlich Features/VAD/Minimum Statistics.
@@ -93,7 +174,8 @@ fn analysis_pass(
     src: &mut dyn AudioSource,
     path: &Path,
     stft_size: Option<usize>,
-    highpass: &HighpassSettings,
+    settings: &Settings,
+    hum: Option<HumPlan>,
     vad: &VadParams,
     id: usize,
     progress: &dyn ProgressSink,
@@ -120,9 +202,9 @@ fn analysis_pass(
         )
     });
     // Lautheit, Clipping und DC werden am Original gemessen; die STFT-Analyse
-    // sieht das Signal nach dem Hochpass (wie alle folgenden Stufen).
-    let mut hp = (stft.is_some() && highpass.enabled)
-        .then(|| Highpass::new(ch, spec.sample_rate, highpass.frequency_hz));
+    // sieht das Signal nach der Pre-Chain (wie alle folgenden Stufen).
+    let mut pre = Some(PreChain::new(spec, settings, hum.as_ref()))
+        .filter(|p| stft.is_some() && !p.is_empty());
     let mut filtered = vec![Vec::with_capacity(BLOCK_FRAMES); ch];
 
     src.seek(0).map_err(audio_err(path))?;
@@ -151,7 +233,7 @@ fn analysis_pass(
             sums[c] += s;
         }
         if let Some((eng, fx, ms)) = stft.as_mut() {
-            let input: &Vec<Vec<f32>> = match hp.as_mut() {
+            let input: &Vec<Vec<f32>> = match pre.as_mut() {
                 Some(h) => {
                     for (f, b) in filtered.iter_mut().zip(&buf) {
                         f.clear();
@@ -196,10 +278,13 @@ fn analysis_pass(
     Ok(InputAnalysis {
         spec,
         frames,
+        codec: src.codec().map(String::from),
+        decode_warnings: src.warnings().to_vec(),
         loudness: meter.stats().map_err(analysis_err)?,
         meter: Some(meter),
         clip_runs,
         dc_dbfs,
+        hum,
         features,
         classes,
         minstat,
@@ -210,14 +295,17 @@ fn input_info(a: &InputAnalysis) -> InputInfo {
     InputInfo {
         sample_rate: a.spec.sample_rate,
         channels: a.spec.channels,
-        format: a.spec.format.label().to_string(),
+        format: match &a.codec {
+            Some(c) => c.clone(),
+            None => a.spec.format.label().to_string(),
+        },
         frames: a.frames,
         duration_s: a.frames as f64 / a.spec.sample_rate as f64,
     }
 }
 
 fn input_warnings(a: &InputAnalysis) -> Vec<String> {
-    let mut w = Vec::new();
+    let mut w = a.decode_warnings.clone();
     if a.clip_runs > 0 {
         w.push(format!(
             "Eingabe enthält {} übersteuerte Stellen (≥ {CLIP_RUN} Samples an Vollaussteuerung); \
@@ -253,6 +341,8 @@ fn base_report(
         input_clip_runs: a.clip_runs,
         dc_offset_dbfs: a.dc_dbfs.clone(),
         denoise: None,
+        hum: hum_report(a),
+        sync_check: None,
         highpass_hz: None,
         knock: None,
         leveler: None,
@@ -330,18 +420,20 @@ fn analyze_and_plan(
     let d = &settings.denoise;
     let fft = fft_size_for(d, src.spec().sample_rate);
     let stft = needs_analysis(settings).then_some(fft);
+    let hum = detect_hum(src, path, settings, cancel)?;
     let a = analysis_pass(
         src,
         path,
         stft,
-        &settings.highpass,
+        settings,
+        hum,
         &vad_params(settings),
         id,
         progress,
         cancel,
     )?;
     let noise = if stft.is_some() {
-        let mut fsrc = FilteredSource::new(src, &settings.highpass);
+        let mut fsrc = FilteredSource::new(src, settings, a.hum.as_ref());
         Some(plan_noise(&mut fsrc, path, &a, d, forced)?)
     } else {
         None
@@ -381,7 +473,7 @@ pub fn analyze_file(
     cancel: &CancelToken,
 ) -> Result<FileReport> {
     let started = Instant::now();
-    let mut src = open(path)?;
+    let mut src = open(&prepare_input(path, cancel)?, settings)?;
     progress.file_started(id, src.total_frames(), 1);
     let Planned { a, noise, leveler } =
         analyze_and_plan(src.as_mut(), path, settings, None, id, progress, cancel)?;
@@ -416,7 +508,7 @@ pub fn learn_profile(
     let started = Instant::now();
     let mut s = settings.clone();
     s.denoise.enabled = true;
-    let mut src = open(path)?;
+    let mut src = open(&prepare_input(path, cancel)?, &s)?;
     progress.file_started(0, src.total_frames(), 1);
     let Planned { a, noise, .. } =
         analyze_and_plan(src.as_mut(), path, &s, None, 0, progress, cancel)?;
@@ -456,6 +548,54 @@ fn delta_path(output: &Path) -> PathBuf {
 }
 
 /// Entfernt Teildateien, falls die Verarbeitung nicht erfolgreich endet.
+fn rename(from: &Path, to: &Path) -> Result<()> {
+    std::fs::rename(from, to).map_err(|e| PipelineError::Io {
+        path: to.to_path_buf(),
+        message: e.to_string(),
+    })
+}
+
+/// Wandelt die gerenderte WAV-Datei bei Bedarf, schreibt die Metadaten und
+/// legt das Ergebnis erst vollständig ab. Misslingen nur die Metadaten, wird
+/// ohne sie ausgegeben und gewarnt.
+fn finish_output(
+    wav: &Path,
+    output: &Path,
+    encoding: Option<Encoding>,
+    metadata: &Metadata,
+    cancel: &CancelToken,
+) -> Result<Option<String>> {
+    let partial = with_suffix(output, ".partial");
+    let mut guard = PartialGuard {
+        paths: vec![partial.clone()],
+        armed: true,
+    };
+    let produce = || match encoding {
+        Some(to) => tiu_audio_leveler_io::encode(wav, &partial, to, &|| cancel.is_cancelled())
+            .map_err(|e| match e {
+                IoError::Cancelled => PipelineError::Cancelled,
+                e => audio_err(output)(e),
+            }),
+        None => std::fs::copy(wav, &partial)
+            .map(drop)
+            .map_err(|e| PipelineError::Io {
+                path: partial.clone(),
+                message: e.to_string(),
+            }),
+    };
+    produce()?;
+    let warning = match metadata.write(&partial) {
+        Ok(()) => None,
+        Err(e) => {
+            produce()?;
+            Some(format!("ohne Metadaten ausgegeben ({e})"))
+        }
+    };
+    rename(&partial, output)?;
+    guard.armed = false;
+    Ok(warning)
+}
+
 struct PartialGuard {
     paths: Vec<PathBuf>,
     armed: bool,
@@ -827,6 +967,8 @@ impl Corrector {
 /// STFT-Frame, rund 10 MB je Stunde Audio bei 48 kHz).
 struct PreparedFile {
     input: PathBuf,
+    /// Hält das Dekodat bis zum Rendern.
+    source: Input,
     /// Bisherige Rechenzeit (ohne Wartezeit an der Album-Barriere).
     busy: Duration,
     a: InputAnalysis,
@@ -889,7 +1031,7 @@ impl PreparedFile {
 
 /// Wie viele Durchgänge `prepare` braucht (für die Fortschrittsanzeige).
 fn prepare_passes(settings: &Settings) -> u32 {
-    if needs_analysis(settings) || settings.highpass.enabled {
+    if needs_analysis(settings) || settings.highpass.enabled || settings.hum.enabled {
         2
     } else {
         1
@@ -918,7 +1060,7 @@ fn knock_report(a: &InputAnalysis, settings: &Settings) -> Option<KnockReport> {
 
 /// Pass 1 und 2 ohne Fortschrittsrahmen.
 fn prepare(
-    input: &Path,
+    source: &Input,
     settings: &Settings,
     opts: &JobOptions,
     probe: bool,
@@ -927,7 +1069,8 @@ fn prepare(
     cancel: &CancelToken,
 ) -> Result<PreparedFile> {
     let started = Instant::now();
-    let mut src = open(input)?;
+    let input = source.path();
+    let mut src = open(source, settings)?;
     let total = src.total_frames();
     let d = &settings.denoise;
 
@@ -1013,7 +1156,8 @@ fn prepare(
         || leveler_active
         || compressor.is_some()
         || gate_mask.is_some()
-        || settings.highpass.enabled;
+        || settings.highpass.enabled
+        || a.hum.is_some();
     let mut probe_point = None;
     let (measured, gate) = if any_stage {
         let level_stage = curve
@@ -1045,7 +1189,7 @@ fn prepare(
             .then_some(a.loudness.integrated_lufs)
             .flatten()
             .map(|i| settings.loudness.target_lufs - i);
-        let mut fsrc = FilteredSource::new(src.as_mut(), &settings.highpass);
+        let mut fsrc = FilteredSource::new(src.as_mut(), settings, a.hum.as_ref());
         let m = measure_pass(
             &mut fsrc,
             input,
@@ -1066,7 +1210,7 @@ fn prepare(
         (m.meter, gate)
     } else {
         // Ohne Bearbeitung vor dem Gain gilt die Messung aus Pass 1.
-        if needs_analysis(settings) {
+        if prepare_passes(settings) > 1 {
             progress.advance(id, Pass::Measure, total);
         }
         (a.meter.take().expect("Messung aus Pass 1"), None)
@@ -1074,6 +1218,7 @@ fn prepare(
     a.meter = None;
     Ok(PreparedFile {
         input: input.to_path_buf(),
+        source: source.clone(),
         busy: started.elapsed(),
         a,
         noise_power,
@@ -1127,6 +1272,19 @@ struct RenderOut {
     delta: Option<PathBuf>,
 }
 
+/// Format der gerenderten WAV-Datei passend zum Zielformat.
+fn render_spec(input: AudioSpec, settings: &Settings) -> AudioSpec {
+    let spec = resolve_output_spec(input, settings.output.bit_depth);
+    let format = match (settings.output.format, spec.format) {
+        (OutputFormat::Wav, f) => f,
+        (OutputFormat::Flac, SampleFormat::Int16) => SampleFormat::Int16,
+        (OutputFormat::Flac, _) => SampleFormat::Int24,
+        // Verlustbehaftete Encoder bekommen das ungerundete Signal.
+        _ => SampleFormat::Float32,
+    };
+    AudioSpec { format, ..spec }
+}
+
 /// Pass 3: rendert mit festem Gain nach `<ausgabe>.partial` und benennt erst
 /// nach Erfolg um. Bei Fehler oder Abbruch werden Teildateien gelöscht.
 #[allow(clippy::too_many_arguments)]
@@ -1143,9 +1301,9 @@ fn render_pass(
     let a = &prep.a;
     let d = &settings.denoise;
     let input = prep.input.as_path();
-    let mut raw = open(input)?;
-    let mut src = FilteredSource::new(raw.as_mut(), &settings.highpass);
-    let out_spec = resolve_output_spec(a.spec, settings.output.bit_depth);
+    let mut raw = open(&prep.source, settings)?;
+    let mut src = FilteredSource::new(raw.as_mut(), settings, a.hum.as_ref());
+    let out_spec = render_spec(a.spec, settings);
     let ch = a.spec.channels as usize;
     let dither_on = match settings.output.dither {
         DitherMode::Auto => out_spec.format == SampleFormat::Int16,
@@ -1279,12 +1437,6 @@ fn render_pass(
 
     let clipped = sink.clipped_samples();
     sink.finalize().map_err(audio_err(output))?;
-    let rename = |from: &Path, to: &Path| {
-        std::fs::rename(from, to).map_err(|e| PipelineError::Io {
-            path: to.to_path_buf(),
-            message: e.to_string(),
-        })
-    };
     if let (Some(ds), Some(dp), Some(df)) = (delta_sink, &delta_partial, &delta_final) {
         ds.finalize().map_err(audio_err(df))?;
         rename(dp, df)?;
@@ -1341,6 +1493,25 @@ fn render(
     let started = Instant::now();
     let mut gain_db = gain_db;
     let target = settings.loudness.target_lufs;
+    // Für andere Formate und Metadaten zuerst eine WAV-Datei rendern und die
+    // Ausgabe am Ende daraus fertigstellen.
+    let encoding = settings.output.encoding();
+    let mut metadata = if opts.drop_input_metadata {
+        Metadata::default()
+    } else {
+        Metadata::read(&prep.input)
+    };
+    metadata.overlay(&opts.metadata);
+    let staged = encoding.is_some() || !metadata.is_empty();
+    let wav = if staged {
+        with_suffix(output, ".render.wav")
+    } else {
+        output.to_path_buf()
+    };
+    let _cleanup = PartialGuard {
+        paths: staged.then(|| wav.clone()).into_iter().collect(),
+        armed: true,
+    };
     let mut corr = Corrector::new(target, gain_db);
     let correcting = correct && settings.loudness.enabled && settings.limiter.enabled;
     // Mit Limiter-Probe: Der Gain der Probe samt gemessener Lautheit ist der
@@ -1350,7 +1521,7 @@ fn render(
     }
     let mut out = render_pass(
         prep,
-        output,
+        &wav,
         settings,
         opts.export_delta,
         gain_db,
@@ -1368,12 +1539,29 @@ fn render(
             gain_db = next;
             // Das Delta-WAV hängt nicht vom Gain ab und bleibt aus dem ersten Durchlauf.
             let delta_path = out.delta.take();
-            out = render_pass(prep, output, settings, false, gain_db, id, progress, cancel)?;
+            out = render_pass(prep, &wav, settings, false, gain_db, id, progress, cancel)?;
             out.delta = delta_path;
             loudness_out = out.meter.stats().map_err(analysis_err)?;
         }
     }
     let correction = corr.correction(gain_db);
+    let mut sync_check = None;
+    if staged {
+        warnings.extend(finish_output(&wav, output, encoding, &metadata, cancel)?);
+        // Der Encoder darf das Signal nicht verschieben: gegenmessen.
+        if encoding.is_some() {
+            let checked = crate::sync::verify(&wav, output, &|| cancel.is_cancelled())
+                .map_err(|_| PipelineError::Cancelled)?;
+            warnings.extend(checked.warning);
+            sync_check = checked.report;
+        }
+        // Das Delta-WAV heißt nach der Ausgabe, nicht nach der Zwischendatei.
+        if let Some(d) = out.delta.take() {
+            let named = delta_path(output);
+            rename(&d, &named)?;
+            out.delta = Some(named);
+        }
+    }
     progress.file_finished(id);
 
     if out.clipped > 0 {
@@ -1441,10 +1629,19 @@ fn render(
     report.limiter = out.limiter;
     report.output = Some(OutputInfo {
         path: output.to_path_buf(),
-        format: out.out_format.label().to_string(),
+        format: match settings.output.format {
+            OutputFormat::Wav => out.out_format.label().to_string(),
+            OutputFormat::Flac => format!("FLAC {}", out.out_format.label()),
+            f => format!(
+                "{} {} kbit/s",
+                f.extension().to_uppercase(),
+                settings.output.bitrate_kbps
+            ),
+        },
         clipped_samples: out.clipped,
     });
     report.loudness_out = Some(loudness_out);
+    report.sync_check = sync_check;
     Ok(RenderedFile {
         report,
         meter: out.meter,
@@ -1465,9 +1662,14 @@ pub fn process_file(
     progress: &dyn ProgressSink,
     cancel: &CancelToken,
 ) -> Result<FileReport> {
-    let frames = open(input)?.total_frames();
+    settings
+        .output
+        .check_available()
+        .map_err(PipelineError::Analysis)?;
+    let source = prepare_input(input, cancel)?;
+    let frames = open(&source, settings)?.total_frames();
     progress.file_started(id, frames, prepare_passes(settings) + 1);
-    let prep = prepare(input, settings, opts, true, id, progress, cancel)?;
+    let prep = prepare(&source, settings, opts, true, id, progress, cancel)?;
     let mut warnings = Vec::new();
     let gain = normalization_gain(settings, prep.loudness_lufs(), &mut warnings);
     let r = render(
@@ -1500,9 +1702,10 @@ pub fn process_album(
 ) -> AlbumOutcome {
     let n = items.len();
     let prepared: Vec<Result<PreparedFile>> = run_batch(items.iter().collect(), jobs, |id, it| {
-        let frames = open(&it.0)?.total_frames();
+        let source = prepare_input(&it.0, cancel)?;
+        let frames = open(&source, settings)?.total_frames();
         progress.file_started(id, frames, prepare_passes(settings));
-        let r = prepare(&it.0, settings, opts, false, id, progress, cancel);
+        let r = prepare(&source, settings, opts, false, id, progress, cancel);
         progress.file_finished(id);
         r
     });

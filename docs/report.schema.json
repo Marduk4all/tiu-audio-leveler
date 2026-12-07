@@ -342,6 +342,8 @@
         "loudness_in",
         "input_clip_runs",
         "dc_offset_dbfs",
+        "hum",
+        "sync_check",
         "highpass_hz",
         "denoise",
         "knock",
@@ -407,6 +409,99 @@
               "number",
               "null"
             ]
+          }
+        },
+        "hum": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "base_hz",
+            "fundamental_hz",
+            "frequencies_hz",
+            "prominence_db"
+          ],
+          "properties": {
+            "base_hz": {
+              "enum": [
+                50,
+                60
+              ]
+            },
+            "fundamental_hz": {
+              "type": "number"
+            },
+            "frequencies_hz": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "prominence_db": {
+              "type": "number"
+            }
+          }
+        },
+        "sync_check": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "points",
+            "max_offset_ms",
+            "length_diff_samples",
+            "ok"
+          ],
+          "properties": {
+            "method": {
+              "enum": [
+                "waveform",
+                "envelope"
+              ]
+            },
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "at_s",
+                  "offset_samples",
+                  "offset_ms"
+                ],
+                "properties": {
+                  "at_s": {
+                    "type": "number"
+                  },
+                  "offset_samples": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "offset_ms": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "max_offset_ms": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "length_diff_samples": {
+              "type": "number"
+            },
+            "ok": {
+              "type": "boolean"
+            }
           }
         },
         "highpass_hz": {
@@ -674,6 +769,7 @@
       "type": "object",
       "description": "Effektive Einstellungen (Aufbau wie eine Preset-Datei, vollständig).",
       "required": [
+        "hum",
         "highpass",
         "denoise",
         "knock",
@@ -686,6 +782,30 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "hum": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "frequency",
+            "bandwidth_hz"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "frequency": {
+              "enum": [
+                "auto",
+                "50",
+                "60"
+              ]
+            },
+            "bandwidth_hz": {
+              "type": "number"
+            }
+          }
+        },
         "highpass": {
           "type": "object",
           "additionalProperties": false,
@@ -974,10 +1094,28 @@
           "type": "object",
           "additionalProperties": false,
           "required": [
+            "format",
+            "bitrate_kbps",
+            "mono",
             "bit_depth",
             "dither"
           ],
           "properties": {
+            "format": {
+              "enum": [
+                "wav",
+                "flac",
+                "mp3",
+                "m4a",
+                "opus"
+              ]
+            },
+            "bitrate_kbps": {
+              "type": "integer"
+            },
+            "mono": {
+              "type": "boolean"
+            },
             "bit_depth": {
               "enum": [
                 "same",
