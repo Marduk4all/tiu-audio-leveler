@@ -215,6 +215,10 @@ impl DeesserSettings {
 #[serde(default, deny_unknown_fields)]
 pub struct DenoiseSettings {
     pub enabled: bool,
+    /// Verfahren: eigener spektraler Entrauscher oder KI (DeepFilterNet3).
+    pub engine: DenoiseEngine,
+    /// Stärkste Absenkung der KI in dB (100 = unbegrenzt).
+    pub ai_reduction_db: f64,
     pub gain_rule: GainRuleSetting,
     /// Maximale Absenkung in dB.
     pub reduction_db: f64,
@@ -228,6 +232,16 @@ pub struct DenoiseSettings {
     /// Gemeinsamer Gain für beide Kanäle (erhält das Stereobild).
     pub stereo_link: bool,
     pub profile: ProfileSettings,
+}
+
+/// Verfahren der Rauschreduktion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DenoiseEngine {
+    /// Spektrale Rauschminderung mit Rauschprofil.
+    Spectral,
+    /// KI-Rauschminderung (DeepFilterNet3), 48 kHz intern, deutlich langsamer.
+    Ai,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -304,6 +318,8 @@ impl Default for DenoiseSettings {
     fn default() -> Self {
         DenoiseSettings {
             enabled: true,
+            engine: DenoiseEngine::Spectral,
+            ai_reduction_db: 100.0,
             gain_rule: GainRuleSetting::WienerDd,
             reduction_db: 12.0,
             oversubtraction: 1.3,
@@ -799,6 +815,9 @@ impl Settings {
             return Err("deesser.max_reduction_db muss zwischen 0 und 12 dB liegen".into());
         }
         let d = &self.denoise;
+        if !(6.0..=100.0).contains(&d.ai_reduction_db) {
+            return Err("denoise.ai_reduction_db muss zwischen 6 und 100 dB liegen".into());
+        }
         if !(0.0..=40.0).contains(&d.reduction_db) {
             return Err("denoise.reduction_db muss zwischen 0 und 40 dB liegen".into());
         }
@@ -882,6 +901,13 @@ impl Settings {
             return Err("limiter.oversampling muss 4, 8 oder 16 sein".into());
         }
         Ok(())
+    }
+}
+
+impl Settings {
+    /// Läuft die KI-Rauschminderung (statt der spektralen)?
+    pub fn ai_denoise(&self) -> bool {
+        self.denoise.enabled && self.denoise.engine == DenoiseEngine::Ai
     }
 }
 

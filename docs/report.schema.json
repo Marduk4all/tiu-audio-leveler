@@ -275,6 +275,30 @@
       },
       "description": "Rauschreduktion: Profil und Wirkung."
     },
+    "ai_denoise": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "max_reduction_db",
+        "resampled",
+        "elapsed_s"
+      ],
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "max_reduction_db": {
+          "type": "number"
+        },
+        "resampled": {
+          "type": "boolean"
+        },
+        "elapsed_s": {
+          "type": "number"
+        }
+      }
+    },
     "leveler": {
       "type": "object",
       "additionalProperties": false,
@@ -346,6 +370,7 @@
         "sync_check",
         "highpass_hz",
         "denoise",
+        "ai_denoise",
         "knock",
         "leveler",
         "gate",
@@ -517,6 +542,16 @@
           "oneOf": [
             {
               "$ref": "#/$defs/denoise"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ai_denoise": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ai_denoise"
             },
             {
               "type": "null"
@@ -867,6 +902,8 @@
           "type": "object",
           "required": [
             "enabled",
+            "engine",
+            "ai_reduction_db",
             "gain_rule",
             "reduction_db",
             "oversubtraction",
@@ -881,6 +918,15 @@
           "properties": {
             "enabled": {
               "type": "boolean"
+            },
+            "engine": {
+              "enum": [
+                "spectral",
+                "ai"
+              ]
+            },
+            "ai_reduction_db": {
+              "type": "number"
             },
             "gain_rule": {
               "enum": [

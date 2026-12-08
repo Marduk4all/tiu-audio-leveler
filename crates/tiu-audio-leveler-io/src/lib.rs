@@ -14,6 +14,7 @@ mod metadata;
 mod mp4;
 mod opus;
 mod resample;
+pub use resample::Resampler;
 mod wav;
 
 pub use broadcast::{BextLoudness, BroadcastChunks, patch_bext_loudness};
@@ -139,6 +140,64 @@ pub trait AudioSink: Send {
 pub struct Input {
     path: PathBuf,
     decoded: Option<Arc<decode::Decoded>>,
+    replacement: Option<Arc<Replacement>>,
+}
+
+/// Bearbeitete Fassung des Tons (z. B. KI-entrauscht) als temporäre WAV-Datei;
+/// Format, Codec und Warnungen der Quelle bleiben erhalten.
+#[derive(Debug)]
+struct Replacement {
+    wav: PathBuf,
+    spec: AudioSpec,
+    codec: Option<String>,
+    warnings: Vec<String>,
+}
+
+impl Drop for Replacement {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.wav);
+    }
+}
+
+/// Quelle über einer Ersatz-WAV-Datei mit den Angaben der Originaleingabe.
+struct ReplacedSource {
+    inner: WavReader<std::io::BufReader<std::fs::File>>,
+    replacement: Arc<Replacement>,
+}
+
+impl AudioSource for ReplacedSource {
+    fn spec(&self) -> AudioSpec {
+        self.replacement.spec
+    }
+    fn total_frames(&self) -> u64 {
+        self.inner.total_frames()
+    }
+    fn read(&mut self, out: &mut [Vec<f32>], max_frames: usize) -> Result<usize> {
+        self.inner.read(out, max_frames)
+    }
+    fn seek(&mut self, frame: u64) -> Result<()> {
+        self.inner.seek(frame)
+    }
+    fn codec(&self) -> Option<&str> {
+        self.replacement.codec.as_deref()
+    }
+    fn warnings(&self) -> &[String] {
+        &self.replacement.warnings
+    }
+}
+
+/// Pfad für eine neue temporäre Datei im Temp-Ordner.
+pub fn temp_file_path(stem: &str) -> PathBuf {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static N: AtomicU64 = AtomicU64::new(0);
+    let n = N.fetch_add(1, Ordering::Relaxed);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    std::env::temp_dir().join(format!(
+        "tiu-audio-leveler-{stem}-{}-{nanos}-{n}.wav",
+        std::process::id()
+    ))
 }
 
 impl Input {
@@ -160,6 +219,41 @@ impl Input {
         Ok(Input {
             path: path.to_path_buf(),
             decoded,
+            replacement: None,
+        })
+    }
+
+    /// Dieselbe Eingabe, aber mit dem Ton aus `wav` (muss dieselbe Frame-Zahl,
+    /// Kanalzahl und Rate haben). Die Datei wird mit dem letzten Verweis gelöscht.
+    /// Pfad, Metadaten und Broadcast-Chunks bleiben die der Originaldatei.
+    pub fn with_replaced_audio(&self, wav: PathBuf) -> Result<Input> {
+        let guard = |wav: PathBuf, spec, codec, warnings| {
+            Arc::new(Replacement {
+                wav,
+                spec,
+                codec,
+                warnings,
+            })
+        };
+        let orig = self.open()?;
+        let r = guard(
+            wav,
+            orig.spec(),
+            orig.codec().map(str::to_string),
+            orig.warnings().to_vec(),
+        );
+        let inner = WavReader::open(&r.wav)?;
+        if inner.total_frames() != orig.total_frames()
+            || inner.spec().channels != orig.spec().channels
+        {
+            return Err(IoError::Malformed(
+                "Ersatz-Ton passt nicht zur Eingabe".into(),
+            ));
+        }
+        Ok(Input {
+            path: self.path.clone(),
+            decoded: self.decoded.clone(),
+            replacement: Some(r),
         })
     }
 
@@ -168,6 +262,12 @@ impl Input {
     }
 
     pub fn open(&self) -> Result<Box<dyn AudioSource>> {
+        if let Some(r) = &self.replacement {
+            return Ok(Box::new(ReplacedSource {
+                inner: WavReader::open(&r.wav)?,
+                replacement: r.clone(),
+            }));
+        }
         Ok(match &self.decoded {
             Some(d) => Box::new(decode::DecodedSource::open(d.clone())?),
             None => Box::new(WavReader::open(&self.path)?),

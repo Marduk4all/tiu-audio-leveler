@@ -8,6 +8,7 @@
 //! 2. **Messen** (nur mit Rauschreduktion/Leveler): Lautheit nach beiden.
 //! 3. **Rendern**: Entrauschen → Leveler → Gain → True-Peak-Limiter → Dither → Datei.
 
+use crate::ai_stage::ai_denoise;
 use crate::batch::run_batch;
 use crate::control::{ControlMeter, SpeechMask};
 use crate::denoise_stage::DenoiseStage;
@@ -15,8 +16,9 @@ use crate::leveler_stage::LevelerStage;
 use crate::noise::{NoisePlan, plan_noise, save_profile};
 use crate::progress::{CancelToken, Pass, ProgressSink};
 use crate::report::{
-    AlbumReport, BroadcastReport, CompressorReport, DeesserReport, DenoiseReport, FileReport,
-    GateReport, HumReport, InputInfo, KnockReport, LimiterReport, NormalizationReport, OutputInfo,
+    AiDenoiseReport, AlbumReport, BroadcastReport, CompressorReport, DeesserReport, DenoiseReport,
+    FileReport, GateReport, HumReport, InputInfo, KnockReport, LimiterReport, NormalizationReport,
+    OutputInfo,
 };
 use crate::settings::{
     BitDepth, DenoiseSettings, DitherMode, GainRuleSetting, HumHarmonics, LevelerSettings,
@@ -103,6 +105,24 @@ fn prepare_input(path: &Path, cancel: &CancelToken) -> Result<Input> {
         IoError::Cancelled => PipelineError::Cancelled,
         e => audio_err(path)(e),
     })
+}
+
+/// KI-Vorstufe, falls gewählt: liefert die entrauschte Eingabe und die danach
+/// geltenden Einstellungen (die spektrale Rauschreduktion entfällt dann).
+fn apply_ai(
+    source: Input,
+    settings: &Settings,
+    id: usize,
+    progress: &dyn ProgressSink,
+    cancel: &CancelToken,
+) -> Result<(Input, Settings, Option<AiDenoiseReport>)> {
+    if !settings.ai_denoise() {
+        return Ok((source, settings.clone(), None));
+    }
+    let (input, report) = ai_denoise(&source, settings, id, progress, cancel)?;
+    let mut eff = settings.clone();
+    eff.denoise.enabled = false;
+    Ok((input, eff, Some(report)))
 }
 
 /// Quelle für die Verarbeitung, bei Bedarf auf Mono gemischt.
@@ -355,6 +375,7 @@ fn base_report(
         input_clip_runs: a.clip_runs,
         dc_offset_dbfs: a.dc_dbfs.clone(),
         denoise: None,
+        ai_denoise: None,
         hum: hum_report(a),
         sync_check: None,
         highpass_hz: None,
@@ -1017,6 +1038,8 @@ struct PreparedFile {
     a: InputAnalysis,
     noise_power: Option<Vec<Vec<f32>>>,
     denoise_report: Option<DenoiseReport>,
+    /// Bericht der KI-Vorstufe, falls sie lief.
+    ai: Option<AiDenoiseReport>,
     /// Störgeräusch-Absenkung je Frame (dB), falls aktiv.
     knock_gain: Option<Vec<f32>>,
     /// Leveler-Kurve (flach, wenn der Leveler aus ist); Grundlage der
@@ -1330,6 +1353,7 @@ fn prepare(
         a,
         noise_power,
         denoise_report,
+        ai: None,
         knock_gain,
         curve,
         leveler_active,
@@ -1750,6 +1774,7 @@ fn render(
     all.append(&mut warnings);
     let mut report = base_report(&prep.input, &prep.a, prep.busy + started.elapsed(), all);
     report.denoise = denoise_report;
+    report.ai_denoise = prep.ai.clone();
     report.leveler = prep
         .curve
         .as_ref()
@@ -1847,8 +1872,15 @@ pub fn process_file(
         .map_err(PipelineError::Analysis)?;
     let source = prepare_input(input, cancel)?;
     let frames = open(&source, settings)?.total_frames();
-    progress.file_started(id, frames, prepare_passes(settings) + 1);
-    let prep = prepare(&source, settings, opts, true, id, progress, cancel)?;
+    progress.file_started(
+        id,
+        frames,
+        prepare_passes(settings) + 1 + u32::from(settings.ai_denoise()),
+    );
+    let (source, eff, ai) = apply_ai(source, settings, id, progress, cancel)?;
+    let settings = &eff;
+    let mut prep = prepare(&source, settings, opts, true, id, progress, cancel)?;
+    prep.ai = ai;
     let mut warnings = Vec::new();
     let gain = normalization_gain(
         settings,
@@ -1888,11 +1920,29 @@ pub fn process_album(
     let prepared: Vec<Result<PreparedFile>> = run_batch(items.iter().collect(), jobs, |id, it| {
         let source = prepare_input(&it.0, cancel)?;
         let frames = open(&source, settings)?.total_frames();
-        progress.file_started(id, frames, prepare_passes(settings));
-        let r = prepare(&source, settings, opts, false, id, progress, cancel);
+        progress.file_started(
+            id,
+            frames,
+            prepare_passes(settings) + u32::from(settings.ai_denoise()),
+        );
+        let r = apply_ai(source, settings, id, progress, cancel).and_then(|(source, eff, ai)| {
+            let mut p = prepare(&source, &eff, opts, false, id, progress, cancel)?;
+            p.ai = ai;
+            Ok(p)
+        });
         progress.file_finished(id);
         r
     });
+    // Nach der KI-Vorstufe gilt in allen weiteren Durchgängen: spektrale Rauschreduktion aus.
+    let eff_settings;
+    let settings = if settings.ai_denoise() {
+        let mut s = settings.clone();
+        s.denoise.enabled = false;
+        eff_settings = s;
+        &eff_settings
+    } else {
+        settings
+    };
 
     let ok: Vec<&PreparedFile> = prepared.iter().filter_map(|p| p.as_ref().ok()).collect();
     let mut album_warnings = Vec::new();

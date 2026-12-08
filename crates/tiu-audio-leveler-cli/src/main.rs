@@ -15,8 +15,9 @@ use tiu_audio_leveler_cli::summary::{
     self, FileOutcome, JsonMeta, print_album, print_summary, write_json,
 };
 use tiu_audio_leveler_pipeline::{
-    CancelToken, JobOptions, Metadata, NoProgress, PRESET_NAMES, ProgressSink, Settings,
-    analyze_file, learn_profile, load_profile, preset_description, run_batch, save_profile,
+    CancelToken, DenoiseEngine, JobOptions, Metadata, NoProgress, PRESET_NAMES, ProgressSink,
+    Settings, analyze_file, learn_profile, load_profile, preset_description, run_batch,
+    save_profile,
 };
 
 const EXIT_FAILURES: u8 = 1;
@@ -227,6 +228,13 @@ fn cmd_process(a: ProcessArgs, quiet: bool) -> Result<u8> {
     }
     if let Some(r) = a.reduction_db {
         settings.denoise.reduction_db = r;
+    }
+    if a.ai {
+        settings.denoise.enabled = true;
+        settings.denoise.engine = DenoiseEngine::Ai;
+    }
+    if let Some(r) = a.ai_reduction_db {
+        settings.denoise.ai_reduction_db = r;
     }
     if let Some(g) = a.gain_rule {
         settings.denoise.gain_rule = g.into();

@@ -149,6 +149,25 @@ pub const PARAMS: &[ParamSpec] = &[
         "Rauschprofil automatisch aus den ruhigsten Pausen, spektral abziehen. Aus: auch keine Knackser-Absenkung."
     ),
     p!(
+        "denoise.engine",
+        "Rauschreduktion",
+        "Verfahren",
+        ParamKind::Choice(&[
+            ("spectral", "Spektral (schnell, mit Rauschprofil)"),
+            ("ai", "KI (DeepFilterNet3, langsamer)")
+        ]),
+        true,
+        "KI entfernt auch kurze Störgeräusche (Tastatur, Klicks) und wechselndes Rauschen, braucht aber deutlich mehr Rechenzeit (≈ 10× Echtzeit je Kern). Gut für Sprache, nicht für Musik."
+    ),
+    p!(
+        "denoise.ai_reduction_db",
+        "Rauschreduktion",
+        "KI: max. Absenkung",
+        float(6.0, 100.0, "dB", 0),
+        false,
+        "Nur beim Verfahren KI. 100 = unbegrenzt; kleiner lässt etwas Raumklang stehen und klingt natürlicher."
+    ),
+    p!(
         "denoise.reduction_db",
         "Rauschreduktion",
         "Max. Absenkung",

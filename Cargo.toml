@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.4.0"
@@ -22,6 +23,7 @@ tiu-audio-leveler-testkit = { path = "crates/tiu-audio-leveler-testkit" }
 tiu-audio-leveler-cli = { path = "crates/tiu-audio-leveler-cli" }
 tiu-audio-leveler-playback = { path = "crates/tiu-audio-leveler-playback" }
 tiu-audio-leveler-opus = { path = "crates/tiu-audio-leveler-opus" }
+tiu-audio-leveler-ai = { path = "crates/tiu-audio-leveler-ai" }
 
 ebur128 = "0.1.11"
 realfft = "3.5"
@@ -57,3 +59,6 @@ opt-level = 2
 
 [profile.dev.package."*"]
 opt-level = 2
+# tract (KI-Modell) lädt im Debug-Profil mit Laufzeitprüfungen nicht fehlerfrei.
+debug-assertions = false
+overflow-checks = false

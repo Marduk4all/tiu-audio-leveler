@@ -169,6 +169,13 @@ pub struct ProcessArgs {
     /// „blubbernde“ Artefakte und dumpfere Sprache
     #[arg(long, value_name = "DB")]
     pub reduction_db: Option<f64>,
+    /// KI-Rauschminderung (DeepFilterNet3) statt der spektralen: entfernt auch Tastatur,
+    /// Klicks und wechselndes Rauschen; ≈ 10× Echtzeit je Kern, nur für Sprache
+    #[arg(long, conflicts_with = "no_denoise")]
+    pub ai: bool,
+    /// Stärkste Absenkung der KI in dB, 6–100 (Default 100 = unbegrenzt); kleiner klingt natürlicher
+    #[arg(long, value_name = "DB", requires = "ai")]
+    pub ai_reduction_db: Option<f64>,
     /// Gain-Regel der Rauschreduktion
     #[arg(long, value_enum)]
     pub gain_rule: Option<GainRuleArg>,

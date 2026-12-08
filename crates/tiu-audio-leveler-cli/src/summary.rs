@@ -330,6 +330,14 @@ const PRESET_COMMENTS: &[(&str, &str)] = &[
         "max. Rauschabsenkung; ab ≈ 15–18 dB „blubbernde“ Artefakte",
     ),
     (
+        "denoise.engine",
+        "spectral = schnell, mit Rauschprofil; ai = KI (DeepFilterNet3), entfernt auch kurze Störgeräusche, ≈ 10× Echtzeit",
+    ),
+    (
+        "denoise.ai_reduction_db",
+        "KI: stärkste Absenkung, 100 = unbegrenzt; kleiner klingt natürlicher",
+    ),
+    (
         "denoise.gain_rule",
         "wiener-dd = weniger Musical Noise, subtract = klassisch",
     ),

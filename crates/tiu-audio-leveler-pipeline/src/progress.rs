@@ -4,6 +4,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// Verarbeitungsdurchgang, für Fortschrittsanzeigen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pass {
+    /// KI-Rauschminderung (Vorstufe).
+    Ai,
     Analyze,
     Measure,
     Render,
@@ -12,6 +14,7 @@ pub enum Pass {
 impl Pass {
     pub fn label(self) -> &'static str {
         match self {
+            Pass::Ai => "KI-Entrauschen",
             Pass::Analyze => "Analyse",
             Pass::Measure => "Messen",
             Pass::Render => "Rendern",

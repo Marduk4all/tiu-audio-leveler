@@ -60,6 +60,7 @@ impl Lang {
             (Lang::En, "Analyse") => "Analyzing",
             (Lang::En, "Messen") => "Measuring",
             (Lang::En, "Rendern") => "Rendering",
+            (Lang::En, "KI-Entrauschen") => "AI noise reduction",
             _ => de,
         }
     }
@@ -84,6 +85,8 @@ fn group_en(de: &str) -> Option<&'static str> {
 
 fn choice_en(de: &str) -> Option<&'static str> {
     Some(match de {
+        "Spektral (schnell, mit Rauschprofil)" => "Spectral (fast, noise profile)",
+        "KI (DeepFilterNet3, langsamer)" => "AI (DeepFilterNet3, slower)",
         "Wiener (weniger Musical Noise)" => "Wiener (less musical noise)",
         "Power Subtraction (klassisch)" => "Power subtraction (classic)",
         "getrimmtes Mittel" => "trimmed mean",
@@ -154,6 +157,14 @@ fn param_en(key: &str) -> Option<(&'static str, &'static str)> {
         "denoise.enabled" => (
             "Noise reduction on",
             "Noise profile taken automatically from the quietest pauses and subtracted spectrally. Off: no handling-noise reduction either.",
+        ),
+        "denoise.engine" => (
+            "Method",
+            "AI also removes short noises (keyboard, clicks) and changing noise, but needs far more processing time (≈ 10× real time per core). Good for speech, not for music.",
+        ),
+        "denoise.ai_reduction_db" => (
+            "AI: max. reduction",
+            "Only with the AI method. 100 = unlimited; lower keeps some room sound and sounds more natural.",
         ),
         "denoise.reduction_db" => (
             "Max. reduction",
@@ -373,7 +384,7 @@ mod tests {
         for n in PRESET_NAMES {
             assert!(!preset_en(n).is_empty(), "Preset {n}");
         }
-        for p in [Pass::Analyze, Pass::Measure, Pass::Render] {
+        for p in [Pass::Ai, Pass::Analyze, Pass::Measure, Pass::Render] {
             assert_ne!(Lang::En.pass(p.label()), p.label());
         }
     }

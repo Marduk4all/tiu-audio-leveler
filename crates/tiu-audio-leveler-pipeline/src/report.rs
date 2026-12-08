@@ -26,6 +26,17 @@ pub struct LimiterReport {
     pub limited_fraction: f64,
 }
 
+/// KI-Rauschminderung (DeepFilterNet3).
+#[derive(Debug, Clone, Serialize)]
+pub struct AiDenoiseReport {
+    pub model: String,
+    pub max_reduction_db: f64,
+    /// Auf 48 kHz gewandelt (und zurück), weil das Modell nur 48 kHz kann.
+    pub resampled: bool,
+    /// Rechenzeit der KI-Stufe in Sekunden.
+    pub elapsed_s: f64,
+}
+
 /// Rauschreduktion: Profil und Wirkung.
 #[derive(Debug, Clone, Serialize)]
 pub struct DenoiseReport {
@@ -158,6 +169,8 @@ pub struct FileReport {
     /// Grenzfrequenz des Hochpasses (Hz), falls aktiv.
     pub highpass_hz: Option<f64>,
     pub denoise: Option<DenoiseReport>,
+    /// KI-Rauschminderung, wenn das Verfahren „ai“ gewählt ist.
+    pub ai_denoise: Option<AiDenoiseReport>,
     pub knock: Option<KnockReport>,
     pub leveler: Option<LevelerStats>,
     pub gate: Option<GateReport>,

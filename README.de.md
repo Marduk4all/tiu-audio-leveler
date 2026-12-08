@@ -66,7 +66,7 @@ Es gibt das Programm als **Desktop-App** (macOS, Windows, Linux) und als **Komma
 | | |
 |---|---|
 | **Adaptiver Leveler** | Gleicht unterschiedlich laute Sprecher und Phrasen an. Die Wechsel liegen in den Pausen, Pausen werden nicht angehoben. Die Stärke reicht bis 130 % (Überkorrektur) für große Abstandswechsel zum Mikrofon. |
-| **Rauschreduktion** | Spektrale Rauschreduktion mit einem Rauschprofil, das automatisch in den ruhigsten Pausen jeder Datei gefunden oder einmal aus einer Raumton-Aufnahme gelernt wird. |
+| **Rauschreduktion** | Spektrale Rauschreduktion mit einem Rauschprofil, das automatisch in den ruhigsten Pausen jeder Datei gefunden oder einmal aus einer Raumton-Aufnahme gelernt wird. Optional KI-Rauschminderung (DeepFilterNet3, fest eingebaut, offline), die auch Tastatur- und Klickgeräusche entfernt. |
 | **Griffgeräusche entfernen** | Erkennt tieffrequente Knackser und Griffgeräusche am Mikrofon, senkt sie ab und verhindert, dass der Leveler sie anhebt. |
 | **Kompressor** | Fängt kurze laute Momente wie Lachen und Ausrufe sanft ab. |
 | **Pausen-Absenkung** (optional) | Senkt Pausen auf einen Zielpegel ab, für einen dichten „Radio“-Klang. |
@@ -225,4 +225,4 @@ Weitere Projekte desselben Autors: [TIU Compressed PDF](https://marduk4all.githu
 
 ## Lizenz
 
-Wahlweise unter [MIT](LICENSE-MIT) oder [Apache-2.0](LICENSE-APACHE). Die Programme enthalten Fremdbestandteile unter eigenen Lizenzen: [Symphonia](https://github.com/pdeljanov/Symphonia) (MPL 2.0) zum Lesen der Audioformate, LAME (LGPL) für MP3 und in der Desktop-App Schriften, siehe [licenses/](licenses/).
+Wahlweise unter [MIT](LICENSE-MIT) oder [Apache-2.0](LICENSE-APACHE). Die Programme enthalten Fremdbestandteile unter eigenen Lizenzen: [Symphonia](https://github.com/pdeljanov/Symphonia) (MPL 2.0) zum Lesen der Audioformate, LAME (LGPL) für MP3, DeepFilterNet3 (MIT/Apache-2.0) für die KI-Rauschminderung und in der Desktop-App Schriften, siehe [licenses/](licenses/).
