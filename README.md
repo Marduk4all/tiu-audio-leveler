@@ -16,12 +16,12 @@ TIU Audio Leveler turns uneven speech recordings into finished, consistently lou
 - **Even speaker levels:** quiet and loud speakers end up at the same level, even when someone moves between 1 m and 5 cm from the microphone.
 - **Less background noise:** room noise is reduced, and handling noise and knocks are removed.
 - **Loudness on target:** the result hits a loudness target in LUFS, e.g. −16 LUFS for podcasts or −23 LUFS for EBU R128 broadcast, without clipping (true-peak limiter).
-- **Batch processing:** a whole folder of WAV files at once, on your own computer. Nothing is uploaded, and there is no account and no subscription.
+- **Batch processing:** a whole folder of audio files at once (WAV, MP3, M4A, FLAC, Opus …), on your own computer. Nothing is uploaded, and there is no account and no subscription.
 
 You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-line tool** `tiu-audio-leveler` for scripts and automated workflows.
 
 <p align="center">
-  <img src="docs/images/gui-settings-en.png" width="420" alt="TIU Audio Leveler desktop app: add WAV files, choose a preset, adjust leveler strength">
+  <img src="docs/images/gui-settings-en.png" width="420" alt="TIU Audio Leveler desktop app: add audio files, choose a preset, adjust leveler strength">
   <img src="docs/images/gui-result-en.png" width="420" alt="TIU Audio Leveler desktop app: export result with loudness (LUFS) and true peak per file">
 </p>
 
@@ -66,22 +66,23 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 | | |
 |---|---|
 | **Adaptive leveler** | Evens out speakers and phrases of different loudness. Gain changes happen in pauses, and pauses are not raised. The strength can be set up to 130 % (overcorrection) for large changes in microphone distance. |
-| **Noise reduction** | Spectral noise reduction with a noise profile found automatically in the quietest pauses of each file, or learned once from a room-tone recording. Optionally AI noise reduction (DeepFilterNet3, built in, offline) that also removes keyboard and click noises. |
+| **Noise reduction** | AI noise reduction (DeepFilterNet3, built in, offline) is the default: it also removes keyboard and click noises and noise that changes over time. Strength 6–100 dB (default 60). Alternatively the faster spectral method (`--spectral`) with a noise profile found automatically in the quietest pauses of each file, or learned once from a room-tone recording. |
 | **Handling-noise removal** | Detects low-frequency knocks and microphone handling noise, lowers them, and keeps the leveler from boosting them. |
 | **Compressor** | Gently catches short loud moments such as laughter and exclamations. |
 | **Pause gate** (optional) | Lowers pauses to a target level for a tight, "radio" sound. |
 | **Loudness normalization** | ITU-R BS.1770-4 / EBU R128 integrated loudness, per file or as an album with one shared gain. |
 | **True-peak limiter** | 8× oversampling, default −1 dBTP, safe for MP3/AAC encoding. |
 | **High-pass filter** | Removes rumble and footstep noise. |
-| **Preview with A/B listening** | Process one file with the current settings, see original and result as waveforms (zoom, scroll) and switch between them while listening, optionally at matched loudness. |
+| **Preview with A/B listening** | Process one file with the current settings, see original and result as waveforms (zoom, scroll) and switch between them while listening, optionally at matched loudness. A mix slider blends original and result like a dry/wet control, and the export contains exactly that mix. |
 | **Presets** | `podcast-stereo`, `podcast-mono`, `podcast-kraeftig` (punchy), `ebu-r128`, plus your own TOML presets that the app and the command line share. |
 | **Reports** | Console table and JSON report (with schema) with loudness, true peak, LRA, noise level and gain changes per file. |
 | **Safe** | Never modifies originals, writes no half-finished files, gives byte-identical results for the same input, and handles files several hours long with nearly constant memory use. |
 | **Formats** | Input: WAV/RF64, MP3, M4A/AAC/ALAC, FLAC, OGG Vorbis, Opus, AIFF. Output: WAV, FLAC, MP3, Opus built in; AAC (M4A) needs an installed `ffmpeg`. |
 | **Metadata** | Title, artist, album, cover and more are copied to the output and can be edited. |
-| **Hum removal** | Detects 50/60 Hz mains hum and removes it with narrow filters. |
+| **Hum removal** | Detects 50/60 Hz mains hum and removes it with narrow filters, only when hum is found. Optionally all harmonics up to 1 kHz; no start-up or ring-out artifacts at the file edges. |
+| **Sync check** | After every export the result is measured against the original (sample-accurate). Offset or drift triggers a warning; the result is also in the JSON report. |
 
-**Processing chain:** hum removal → high-pass → noise reduction + handling-noise reduction → leveler (+ pause gate) → compressor → de-esser (optional) → loudness normalization → true-peak limiter.
+**Processing chain:** AI noise reduction (or spectral noise reduction + handling-noise reduction) → hum removal → high-pass → leveler (+ pause gate) → compressor → de-esser (optional) → loudness normalization → true-peak limiter.
 
 ### Loudness targets at a glance
 
@@ -114,10 +115,10 @@ Platform recommendations change over time, so check your platform's current deli
    - **macOS:** move `TIU Audio Leveler.app` to Applications. The first time, macOS blocks the app because it is not notarized – allow it once, see [macOS: first start](#macos-first-start).
    - **Windows:** start `tiu-audio-leveler-gui.exe`. If SmartScreen warns, click "More info" → "Run anyway".
    - **Linux:** start `tiu-audio-leveler-gui`.
-2. **Add** WAV files or whole folders, or drag them into the window.
+2. **Add** audio files (WAV, MP3, M4A, FLAC, Opus, AIFF) or whole folders, or drag them into the window.
 3. **Pick a preset** and adjust the settings if needed. Hover over any control for an explanation.
 4. **Preview** (optional): click "Calculate preview" and compare original (A) and result (B) by ear and in the waveform.
-5. **Click Export.** Each file is saved next to its original as `name-leveled-<preset>.wav`. The app asks before overwriting.
+5. **Click Export.** Each file is saved next to its original as `name-leveled-<preset>.wav` (or in the output format you picked next to Export: WAV, FLAC, MP3, Opus, AAC). The app asks before overwriting.
 
 The app starts in English. Use **EN | DE** at the top right to switch to German.
 
@@ -199,7 +200,7 @@ scripts/macos-app.sh        # macOS only: creates target/release/TIU Audio Level
 
 The binaries are then in `target/release/` (`tiu-audio-leveler`, `tiu-audio-leveler-gui`).
 
-To create a release, push a tag (`git tag v0.3.0 && git push origin v0.3.0`). The workflow builds macOS (universal), Windows and Linux, checks the binaries and publishes them together with `SHA256SUMS.txt`. Release notes are taken from `docs/releases/<tag>.md`.
+To create a release, push a tag (`git tag v0.5.0 && git push origin v0.5.0`). The workflow builds macOS (universal), Windows and Linux, checks the binaries and publishes them together with `SHA256SUMS.txt`. Release notes are taken from `docs/releases/<tag>.md`.
 
 ## Development
 
