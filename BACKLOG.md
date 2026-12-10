@@ -1,6 +1,6 @@
 # Backlog: Funktionsumfang in Richtung Auphonic
 
-Stand: 2026-12-05, Ausgangsversion 0.3.0. Status: Version 0.4 (A1, A2, A3, A5, B1) als v0.4.0 veröffentlicht (2026-12-07); alles andere ist Planung.
+Stand: 2026-12-05, Ausgangsversion 0.3.0. Status: Version 0.4 (A1, A2, A3, A5, B1) als v0.4.0 veröffentlicht (2026-12-07); Version 0.5 (B3, B2, B11, A6) ist umgesetzt und auf 0.5.0 gesetzt, noch nicht veröffentlicht; alles andere ist Planung.
 
 **Offen aus 0.4:** Hörtest des Brummfilters an echten Aufnahmen; LGPL-Pflichten für LAME (technisch geprüft und in `licenses/README.md` dokumentiert, 2026-12-07; Rechtsberatung steht aus); Videoeingabe bleibt bei A7. Erledigt: Release-Bau auf Windows und Linux (v0.4.0).
 
