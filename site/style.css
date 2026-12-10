@@ -228,3 +228,18 @@ footer p { margin: 0 0 10px; }
 .bars .us i { background: var(--accent2); }
 .claim .to { font-size: clamp(80px, 10.5vw, 160px); }
 @media (max-width: 560px) { .claim .to { font-size: 22vw; } .readout { grid-template-columns: 1fr 1fr; } .tracks .wave svg { height: 210px; } }
+
+.hl { max-width: none; background: var(--tint); border-block: 3px solid var(--accent); padding-inline: max(24px, calc((100vw - 1280px) / 2 + 24px)); }
+.tag { display: inline-block; font: 700 13px var(--mono); background: var(--accent); color: #fff; padding: 3px 10px; margin: 0 0 12px; }
+.head > .tag { color: #fff; }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 20px; margin: 0 0 24px; }
+.figs div { background: var(--card); border: 2px solid var(--text); padding: 14px 16px; box-shadow: 6px 6px 0 var(--accent2); }
+.figs dt { font: 600 13px var(--mono); color: var(--muted); }
+.figs dd { margin: 6px 0 0; font: 800 30px/1.1 var(--cond); font-variant-numeric: tabular-nums; }
+.figs dd.n { margin: 2px 0 0; font: 14px var(--sans); color: var(--muted); }
+.featgrid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+.featgrid li { padding: 14px 0 16px; border-top: 1px solid var(--border); }
+.featgrid strong { display: block; font: 700 21px var(--cond); }
+.featgrid li.ai { grid-column: 1 / -1; background: var(--tint); border-top: 3px solid var(--accent); padding: 16px 18px; }
+.featgrid li.ai strong { color: var(--accent); }
+@media (max-width: 860px) { .featgrid { grid-template-columns: minmax(0, 1fr); } }
