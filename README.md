@@ -200,7 +200,7 @@ scripts/macos-app.sh        # macOS only: creates target/release/TIU Audio Level
 
 The binaries are then in `target/release/` (`tiu-audio-leveler`, `tiu-audio-leveler-gui`).
 
-To create a release, push a tag (`git tag v0.5.1 && git push origin v0.5.1`). The workflow builds macOS (universal), Windows and Linux, checks the binaries and publishes them together with `SHA256SUMS.txt`. Release notes are taken from `docs/releases/<tag>.md`.
+To create a release, push a tag (`git tag v0.5.2 && git push origin v0.5.2`). The workflow builds macOS (universal), Windows and Linux, checks the binaries and publishes them together with `SHA256SUMS.txt`. Release notes are taken from `docs/releases/<tag>.md`.
 
 ## Development
 

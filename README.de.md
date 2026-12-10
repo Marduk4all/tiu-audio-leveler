@@ -200,7 +200,7 @@ scripts/macos-app.sh        # nur macOS: erzeugt target/release/TIU Audio Levele
 
 Die Programme liegen danach in `target/release/` (`tiu-audio-leveler`, `tiu-audio-leveler-gui`).
 
-Ein Release entsteht durch ein Tag (`git tag v0.5.1 && git push origin v0.5.1`). Der Workflow baut macOS (Universal), Windows und Linux, prüft die Programme und veröffentlicht sie mit `SHA256SUMS.txt`. Die Versionshinweise kommen aus `docs/releases/<tag>.md`.
+Ein Release entsteht durch ein Tag (`git tag v0.5.2 && git push origin v0.5.2`). Der Workflow baut macOS (Universal), Windows und Linux, prüft die Programme und veröffentlicht sie mit `SHA256SUMS.txt`. Die Versionshinweise kommen aus `docs/releases/<tag>.md`.
 
 ## Entwicklung
 
