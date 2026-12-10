@@ -209,6 +209,8 @@ pub struct App {
     match_loudness: bool,
     /// Mischung Original (0) … Bearbeitet (1); `None`: A/B-Umschalter.
     mix: Option<f32>,
+    /// Aufgeklappte Einstellungsgruppe (Ziehharmonika).
+    open_group: Option<&'static str>,
     /// Fenstergröße schon an den Bildschirm angepasst?
     fitted: bool,
     /// Flaggen der Sprachumschaltung (beim ersten Frame geladen).
@@ -252,6 +254,7 @@ impl App {
             player: Player::default(),
             match_loudness: true,
             mix: None,
+            open_group: None,
             fitted: false,
             flags: None,
             logo: None,
@@ -792,9 +795,10 @@ impl App {
         let mut changes: Vec<(&'static str, toml::Value)> = Vec::new();
         for group in PARAM_GROUPS {
             let params: Vec<&ParamSpec> = PARAMS.iter().filter(|p| p.group == group).collect();
-            egui::CollapsingHeader::new(l.group(group))
+            let is_open = self.open_group == Some(group);
+            let r = egui::CollapsingHeader::new(l.group(group))
                 .id_salt(group)
-                .default_open(false)
+                .open(Some(is_open))
                 .show(ui, |ui| {
                     let grid =
                         |ui: &mut egui::Ui, id: &str, primary: bool, changes: &mut Vec<_>| {
@@ -823,6 +827,10 @@ impl App {
                             });
                     }
                 });
+            // Ziehharmonika: höchstens eine Gruppe ist offen.
+            if r.header_response.clicked() {
+                self.open_group = if is_open { None } else { Some(group) };
+            }
         }
         for (k, v) in changes {
             if let Err(e) = self.settings.set_value(k, v) {
@@ -1838,7 +1846,13 @@ impl eframe::App for App {
                     section(ui, "2", l.t("Einstellungen", "Settings"));
                     self.ui_presets(ui);
                     ui.add_space(4.0);
-                    self.ui_settings(ui);
+                    egui::CollapsingHeader::new(
+                        egui::RichText::new(l.t("Verarbeitungsstufen", "Processing stages"))
+                            .strong(),
+                    )
+                    .id_salt("stages")
+                    .default_open(false)
+                    .show(ui, |ui| self.ui_settings(ui));
                 });
                 ui.separator();
                 section(ui, "3", l.t("Vorschau", "Preview"));

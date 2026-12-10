@@ -1,6 +1,6 @@
 //! Barrierefreiheit: Jedes Bedienelement hat einen Namen für Screenreader
 //! (AccessKit). egui_kittest prüft das bei jedem Schritt und bricht sonst ab.
-//! Geprüft wird in beiden Sprachen, mit allen Einstellungsgruppen aufgeklappt.
+//! Geprüft wird in beiden Sprachen, mit jeder Einstellungsgruppe einmal aufgeklappt.
 
 use eframe::egui;
 use egui_kittest::Harness;
@@ -30,30 +30,33 @@ fn every_control_has_an_accessible_name() {
     for lang in [Lang::En, Lang::De] {
         let mut h = harness(lang);
         h.run_steps(2);
+        // Das Menü „Verarbeitungsstufen“ ist zu; die Gruppen darin klappen als
+        // Ziehharmonika (nur eine offen), also Gruppe für Gruppe prüfen.
+        h.get_by_label(lang.t("Verarbeitungsstufen", "Processing stages"))
+            .click();
+        h.run_steps(2);
+        let fine = lang.t("Feineinstellungen", "Fine tuning");
         for group in PARAM_GROUPS {
             h.get_by_label(lang.group(group)).click();
             h.run_steps(2);
-        }
-        // Alle „Feineinstellungen“ aufklappen (von oben nach unten, eine je Schritt).
-        let fine = lang.t("Feineinstellungen", "Fine tuning");
-        loop {
-            let closed = h
-                .query_all_by_label(fine)
-                .find(|n| n.accesskit_node().data().is_expanded() == Some(false));
-            let Some(node) = closed else { break };
-            node.click();
+            // „Feineinstellungen“ der offenen Gruppe aufklappen.
+            loop {
+                let closed = h
+                    .query_all_by_label(fine)
+                    .find(|n| n.accesskit_node().data().is_expanded() == Some(false));
+                let Some(node) = closed else { break };
+                node.click();
+                h.run_steps(2);
+            }
             h.run_steps(2);
-        }
-        // Der Accessibility-Check läuft in jedem Schritt; hier noch einmal explizit.
-        h.run_steps(2);
-        // Alle Parameter müssen jetzt sichtbar (also mitgeprüft) sein.
-        for p in PARAMS {
-            let label = lang.param(p).0;
-            assert!(
-                h.query_all_by_label(label).next().is_some(),
-                "{lang:?}: Parameter {} ({label}) nicht sichtbar",
-                p.key
-            );
+            for p in PARAMS.iter().filter(|p| p.group == group) {
+                let label = lang.param(p).0;
+                assert!(
+                    h.query_all_by_label(label).next().is_some(),
+                    "{lang:?}: Parameter {} ({label}) nicht sichtbar",
+                    p.key
+                );
+            }
         }
     }
 }

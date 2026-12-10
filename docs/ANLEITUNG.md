@@ -205,7 +205,7 @@ Das Fenster ist von oben nach unten aufgebaut:
 2. **Einstellungen:**
    - Preset wählen, ein eigenes Preset laden oder die aktuellen Werte als Preset speichern. Die gespeicherte Datei funktioniert auch mit `tiu-audio-leveler --preset`.
    - „Zurücksetzen“ stellt das gewählte bzw. geladene Preset wieder her.
-   - Darunter alle Einstellungen nach Stufe gruppiert. Jede Gruppe zeigt oben die wichtigen Regler, „Feineinstellungen“ den Rest. Fährst du mit der Maus über einen Regler, erscheint die Kurzbeschreibung aus Abschnitt 4.
+   - Darunter das Einklappmenü **„Verarbeitungsstufen“** (anfangs zu) mit allen Einstellungen nach Stufe gruppiert. Es ist immer nur eine Gruppe offen; öffnest du eine andere, klappt die vorige zu. Jede Gruppe zeigt oben die wichtigen Regler, „Feineinstellungen“ den Rest. Fährst du mit der Maus über einen Regler, erscheint die Kurzbeschreibung aus Abschnitt 4.
 3. **Vorschau:** Eine Datei vor dem Export anhören.
    - Datei wählen und **„Vorschau berechnen“** klicken. Die Datei wird mit den aktuellen Einstellungen genau wie beim Export verarbeitet, aber in eine temporäre Datei; neben das Original wird nichts geschrieben. Währenddessen erscheinen ein Fortschrittsbalken und „Abbrechen“.
    - Die Wellenform zeigt das Original (**A**, oben) und die bearbeitete Fassung (**B**, unten). Zoomen mit ⌘/Strg + Mausrad oder Pinch-Geste, verschieben durch seitliches Wischen oder Ziehen der Leiste darunter, „Ganze Datei“ zoomt wieder heraus. Unter der Maus stehen Zeit und Spitzenpegel beider Fassungen.

@@ -212,7 +212,7 @@ The window is laid out from top to bottom:
 2. **Settings:**
    - Choose a preset, load your own preset, or save the current values as a preset. The saved file also works with `tiu-audio-leveler --preset`.
    - "Reset" restores the selected or loaded preset.
-   - Below that are all settings, grouped by stage. Each group shows the important controls at the top and the rest under "Fine tuning". Hover over a control to see the short description from section 4.
+   - Below that is the collapsible menu **"Processing stages"** (closed at start) with all settings, grouped by stage. Only one group is open at a time; opening another closes the previous one. Each group shows the important controls at the top and the rest under "Fine tuning". Hover over a control to see the short description from section 4.
 3. **Preview:** Listen to one file before exporting.
    - Choose a file and click **"Calculate preview"**. The file is processed with the current settings, exactly like the export, but into a temporary file; nothing is written next to the original. A progress bar and "Cancel" appear while it runs.
    - The waveform shows the original (**A**, top) and the processed version (**B**, bottom). Zoom with ⌘/Ctrl + mouse wheel or a pinch gesture, move sideways by swiping or dragging the bar below, "Whole file" zooms out again. Hover over the waveform to see the time and the peak level of both versions.
