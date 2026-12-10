@@ -13,8 +13,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tiu_audio_leveler_cli::summary::{FileOutcome, JsonMeta, Status, annotate_preset, write_json};
 use tiu_audio_leveler_pipeline::{
-    CancelToken, LoudnessMode, Metadata, PARAM_GROUPS, PARAMS, PRESET_NAMES, ParamKind, ParamSpec,
-    Pass, ProgressSink, Settings, lookup, param, settings_table,
+    CancelToken, DryMix, LoudnessMode, Metadata, PARAM_GROUPS, PARAMS, PRESET_NAMES, ParamKind,
+    ParamSpec, Pass, ProgressSink, Settings, lookup, measure_dry_mix, param, settings_table,
 };
 use tiu_audio_leveler_playback::{Clip, Player, Source};
 
@@ -170,6 +170,22 @@ struct PreviewJob {
     result: Arc<Mutex<Option<Result<Preview, String>>>>,
 }
 
+/// Messung der Mischung (Original + Ergebnis, mit Limiter) wie im Export.
+struct MixMeasure {
+    wet: f32,
+    matched: bool,
+    lufs: Option<f64>,
+    true_peak: Option<f64>,
+}
+
+/// Laufende Messung der Mischung.
+struct MixJob {
+    wet: f32,
+    matched: bool,
+    cancel: CancelToken,
+    result: Arc<Mutex<Option<Result<MixMeasure, String>>>>,
+}
+
 struct Finished {
     outcome: Outcome,
     settings: Settings,
@@ -207,6 +223,12 @@ pub struct App {
     player: Player,
     /// Original beim Abhören auf die Lautheit des Ergebnisses bringen.
     match_loudness: bool,
+    /// Mischung Original (0) … Bearbeitet (1); `None`: A/B-Umschalter.
+    mix: Option<f32>,
+    /// Aufgeklappte Einstellungsgruppe (Ziehharmonika).
+    open_group: Option<&'static str>,
+    mix_measure: Option<MixMeasure>,
+    mix_job: Option<MixJob>,
     /// Fenstergröße schon an den Bildschirm angepasst?
     fitted: bool,
     /// Flaggen der Sprachumschaltung (beim ersten Frame geladen).
@@ -249,6 +271,10 @@ impl App {
             view: None,
             player: Player::default(),
             match_loudness: true,
+            mix: None,
+            open_group: None,
+            mix_measure: None,
+            mix_job: None,
             fitted: false,
             flags: None,
             logo: None,
@@ -293,6 +319,16 @@ impl App {
     }
 
     /// Dateien oder Ordner hinzufügen (wie per Dialog oder Drag & Drop).
+    /// Für Screenshots und Tests: Einstellungen direkt ändern.
+    pub fn settings_mut(&mut self) -> &mut Settings {
+        &mut self.settings
+    }
+
+    /// Für Screenshots und Tests: Mix-Regler der Vorschau setzen.
+    pub fn set_mix(&mut self, mix: Option<f32>) {
+        self.mix = mix;
+    }
+
     pub fn add_inputs(&mut self, paths: impl IntoIterator<Item = PathBuf>) {
         for p in paths {
             if !self.inputs.contains(&p) {
@@ -370,6 +406,11 @@ impl App {
                         self.player.set_clip(Some(c));
                         // gleich das Ergebnis hören, nicht das Original
                         self.player.set_source(Source::B);
+                        self.mix = None;
+                        self.mix_measure = None;
+                        if let Some(j) = self.mix_job.take() {
+                            j.cancel.cancel();
+                        }
                     }
                     Err(e) => self.preview_error = Some(e),
                 }
@@ -397,6 +438,10 @@ impl App {
             preset_label: self.preset_label.clone(),
             jobs: self.jobs,
             metadata: self.metadata.clone(),
+            dry_mix: self.mix.map(|wet| DryMix {
+                wet,
+                match_loudness: self.match_loudness,
+            }),
         }
     }
 
@@ -784,9 +829,10 @@ impl App {
         let mut changes: Vec<(&'static str, toml::Value)> = Vec::new();
         for group in PARAM_GROUPS {
             let params: Vec<&ParamSpec> = PARAMS.iter().filter(|p| p.group == group).collect();
-            egui::CollapsingHeader::new(l.group(group))
+            let is_open = self.open_group == Some(group);
+            let r = egui::CollapsingHeader::new(l.group(group))
                 .id_salt(group)
-                .default_open(false)
+                .open(Some(is_open))
                 .show(ui, |ui| {
                     let grid =
                         |ui: &mut egui::Ui, id: &str, primary: bool, changes: &mut Vec<_>| {
@@ -815,6 +861,10 @@ impl App {
                             });
                     }
                 });
+            // Ziehharmonika: höchstens eine Gruppe ist offen.
+            if r.header_response.clicked() {
+                self.open_group = if is_open { None } else { Some(group) };
+            }
         }
         for (k, v) in changes {
             if let Err(e) = self.settings.set_value(k, v) {
@@ -1125,6 +1175,7 @@ impl App {
         let match_db = p.match_gain_db();
         self.player
             .set_gain_db(if self.match_loudness { match_db } else { 0.0 }, 0.0);
+        self.player.set_mix(self.mix);
         let playing = self.player.is_playing();
         let mut toggle = false;
         ui.horizontal_wrapped(|ui| {
@@ -1140,18 +1191,38 @@ impl App {
                     "Space: start/stop · click the waveform to set the position",
                 ))
                 .clicked();
-            let mut src = self.player.source();
-            ui.selectable_value(&mut src, Source::A, l.t("A  Original", "A  Original"))
+            let cur = self.player.source();
+            let mixing = self.mix.is_some();
+            let mut src = None;
+            if ui
+                .selectable_label(
+                    !mixing && cur == Source::A,
+                    l.t("A  Original", "A  Original"),
+                )
                 .on_hover_text(l.t(
                     "Taste A: unbearbeitetes Original",
                     "Key A: unprocessed original",
-                ));
-            ui.selectable_value(&mut src, Source::B, l.t("B  Bearbeitet", "B  Processed"))
+                ))
+                .clicked()
+            {
+                src = Some(Source::A);
+            }
+            if ui
+                .selectable_label(
+                    !mixing && cur == Source::B,
+                    l.t("B  Bearbeitet", "B  Processed"),
+                )
                 .on_hover_text(l.t(
                     "Taste B: Ergebnis mit den Einstellungen dieser Vorschau",
                     "Key B: result with the settings of this preview",
-                ));
-            if src != self.player.source() {
+                ))
+                .clicked()
+            {
+                src = Some(Source::B);
+            }
+            if let Some(src) = src {
+                self.mix = None;
+                self.player.set_mix(None);
                 self.player.set_source(src);
             }
             let t = self.player.position();
@@ -1163,6 +1234,42 @@ impl App {
                     wave::clock(p.duration)
                 ))
                 .monospace(),
+            );
+        });
+        let mut mix_dragging = false;
+        ui.horizontal(|ui| {
+            ui.label(l.t("Mix", "Mix"));
+            // doppelt so breit wie der egui-Standard (100)
+            ui.spacing_mut().slider_width = 200.0;
+            let mut w = self
+                .mix
+                .unwrap_or(if self.player.source() == Source::B { 1.0 } else { 0.0 });
+            let r = ui
+                .add(
+                    egui::Slider::new(&mut w, 0.0..=1.0)
+                        .show_value(false)
+                        .custom_formatter(|v, _| format!("{:.0} %", v * 100.0)),
+                )
+                .on_hover_text(l.t(
+                    "Regelt stufenlos zwischen Original (links) und Bearbeitet (rechts), wie ein Dry/Wet-Regler. Mit „Original auf gleiche Lautheit bringen“ ist das Original pegelkompensiert.",
+                    "Fades smoothly between original (left) and processed (right), like a dry/wet control. With “Match the original's loudness” the original is level-compensated.",
+                ));
+            if r.changed() {
+                self.mix = Some(w);
+            }
+            mix_dragging = r.dragged();
+            ui.label(
+                egui::RichText::new(match self.mix {
+                    Some(w) => format!(
+                        "{:.0} % {} · {:.0} % {}",
+                        (1.0 - w) * 100.0,
+                        l.t("Original", "original"),
+                        w * 100.0,
+                        l.t("Bearbeitet", "processed")
+                    ) + &format!(" · {}", l.t("wird so exportiert", "exported like this")),
+                    None => l.t("A/B-Umschalter aktiv", "A/B switch active").to_string(),
+                })
+                .weak(),
             );
         });
         ui.checkbox(
@@ -1192,6 +1299,86 @@ impl App {
             ))
             .weak(),
         );
+        // Messwerte der Mischung: genau das, was der Export schreibt.
+        let want = self
+            .mix
+            .filter(|w| *w < 1.0)
+            .map(|w| (w, self.match_loudness));
+        let done = self
+            .mix_job
+            .as_ref()
+            .and_then(|j| j.result.lock().expect("Mutex").take());
+        if let Some(r) = done {
+            self.mix_job = None;
+            self.mix_measure = r.ok();
+        }
+        if let (Some((w, m)), false) = (want, mix_dragging) {
+            let have = self
+                .mix_measure
+                .as_ref()
+                .is_some_and(|x| x.wet == w && x.matched == m);
+            let running = self
+                .mix_job
+                .as_ref()
+                .is_some_and(|j| j.wet == w && j.matched == m);
+            if !have && !running {
+                if let Some(j) = self.mix_job.take() {
+                    j.cancel.cancel();
+                }
+                let cancel = CancelToken::new();
+                let result = Arc::new(Mutex::new(None));
+                let (input, wet_file, settings, keep) = (
+                    p.input.clone(),
+                    p.output.path().to_path_buf(),
+                    p.settings.clone(),
+                    p.output.clone(),
+                );
+                let (lufs_in, lufs_out) = (p.lufs_in, p.lufs_out);
+                {
+                    let (cancel, result, ctx) = (cancel.clone(), result.clone(), ctx.clone());
+                    std::thread::spawn(move || {
+                        let mix = DryMix {
+                            wet: w,
+                            match_loudness: m,
+                        };
+                        let r = measure_dry_mix(
+                            &input, &wet_file, &settings, &mix, lufs_in, lufs_out, &cancel,
+                        )
+                        .map(|st| MixMeasure {
+                            wet: w,
+                            matched: m,
+                            lufs: st.integrated_lufs,
+                            true_peak: st.true_peak_dbtp,
+                        })
+                        .map_err(|e| e.to_string());
+                        drop(keep);
+                        *result.lock().expect("Mutex") = Some(r);
+                        ctx.request_repaint();
+                    });
+                }
+                self.mix_job = Some(MixJob {
+                    wet: w,
+                    matched: m,
+                    cancel,
+                    result,
+                });
+            }
+            if self.mix_job.is_some() {
+                ctx.request_repaint_after(Duration::from_millis(100));
+            }
+        }
+        if let Some((w, m)) = want {
+            let text = match &self.mix_measure {
+                Some(x) if x.wet == w && x.matched == m => format!(
+                    "{} {} LUFS · True Peak {} dBTP",
+                    l.t("Mix (wie Export):", "Mix (as exported):"),
+                    lufs(x.lufs),
+                    lufs(x.true_peak)
+                ),
+                _ => l.t("Mix: wird gemessen …", "Mix: measuring …").to_string(),
+            };
+            ui.label(egui::RichText::new(text).weak());
+        }
         // Ausschnitt; beim Abspielen der Abspielmarke folgen
         let dur = p.duration;
         let mut view = wave::clamp_view(self.view.unwrap_or((0.0, dur)), dur);
@@ -1206,9 +1393,10 @@ impl App {
             l,
             p,
             view,
-            match self.player.source() {
-                Source::A => 0,
-                Source::B => 1,
+            match (self.mix, self.player.source()) {
+                (Some(w), _) => usize::from(w >= 0.5),
+                (None, Source::A) => 0,
+                (None, Source::B) => 1,
             },
             self.player.has_clip().then_some(pos),
         );
@@ -1636,11 +1824,11 @@ impl eframe::App for App {
             if space {
                 self.toggle_play();
             }
-            if a {
-                self.player.set_source(Source::A);
-            }
-            if b {
-                self.player.set_source(Source::B);
+            if a || b {
+                self.mix = None;
+                self.player.set_mix(None);
+                self.player
+                    .set_source(if a { Source::A } else { Source::B });
             }
         }
         let dropped: Vec<PathBuf> = ctx.input(|i| {
@@ -1774,7 +1962,13 @@ impl eframe::App for App {
                     section(ui, "2", l.t("Einstellungen", "Settings"));
                     self.ui_presets(ui);
                     ui.add_space(4.0);
-                    self.ui_settings(ui);
+                    egui::CollapsingHeader::new(
+                        egui::RichText::new(l.t("Verarbeitungsstufen", "Processing stages"))
+                            .strong(),
+                    )
+                    .id_salt("stages")
+                    .default_open(false)
+                    .show(ui, |ui| self.ui_settings(ui));
                 });
                 ui.separator();
                 section(ui, "3", l.t("Vorschau", "Preview"));

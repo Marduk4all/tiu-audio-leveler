@@ -8,6 +8,13 @@ all-features = true
 [advisories]
 version = 2
 yanked = "deny"
+ignore = [
+    # tract-nnef: NNEF-Tensor-Parser (.dat). Wir laden nur das fest eingebaute
+    # ONNX-Modell von DeepFilterNet3 (vertrauenswürdig, nicht vom Benutzer), nie
+    # NNEF. tract >= 0.21.16 ist nicht verwendbar: es pinnt `half =2.4.1` und
+    # kollidiert damit mit der GUI (wgpu). Aufheben, sobald beides zusammenpasst.
+    { id = "RUSTSEC-2026-0217", reason = "NNEF wird nicht geladen; Modell ist eingebaut" },
+]
 
 [licenses]
 version = 2
@@ -26,6 +33,8 @@ allow = [
     "BSD-2-Clause",
     "BSD-3-Clause",
     "ISC",
+    "CC0-1.0",                        # tiny-keccak (über rust-ini, KI-Modell-Lader), Public Domain
+    "Apache-2.0 WITH LLVM-exception", # ar_archive_writer, nur Build-Abhängigkeit von tract-linalg
 ]
 confidence-threshold = 0.9
 

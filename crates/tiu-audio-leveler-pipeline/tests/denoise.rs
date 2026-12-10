@@ -34,7 +34,7 @@ enum NoiseKind {
 /// Kette ohne die Phase-5-Stufen vor bzw. nach der Rauschreduktion
 /// (Hochpass, Kompressor), damit die Rauschreduktion isoliert geprüft wird.
 fn base() -> Settings {
-    let mut s = Settings::default();
+    let mut s = spectral();
     s.highpass.enabled = false;
     s.compressor.enabled = false;
     s
@@ -492,4 +492,11 @@ fn vad_finds_synthetic_speech() {
     let p = p_hit as f64 / p_tot as f64;
     assert!(a >= 0.95, "Sprache erkannt: {:.1} %", a * 100.0);
     assert!(p >= 0.80, "Pausen erkannt: {:.1} %", p * 100.0);
+}
+
+/// Die Testsignale sind künstlich; die KI würde sie als Rauschen entfernen.
+fn spectral() -> tiu_audio_leveler_pipeline::Settings {
+    let mut s = tiu_audio_leveler_pipeline::Settings::default();
+    s.denoise.engine = tiu_audio_leveler_pipeline::DenoiseEngine::Spectral;
+    s
 }

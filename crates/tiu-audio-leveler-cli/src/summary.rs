@@ -330,6 +330,14 @@ const PRESET_COMMENTS: &[(&str, &str)] = &[
         "max. Rauschabsenkung; ab ≈ 15–18 dB „blubbernde“ Artefakte",
     ),
     (
+        "denoise.engine",
+        "spectral = schnell, mit Rauschprofil; ai = KI (DeepFilterNet3), entfernt auch kurze Störgeräusche, ≈ 10× Echtzeit",
+    ),
+    (
+        "denoise.ai_reduction_db",
+        "KI: stärkste Absenkung, 100 = unbegrenzt; kleiner klingt natürlicher",
+    ),
+    (
         "denoise.gain_rule",
         "wiener-dd = weniger Musical Noise, subtract = klassisch",
     ),
@@ -374,7 +382,20 @@ const PRESET_COMMENTS: &[(&str, &str)] = &[
         "compressor.threshold_above_ref_db",
         "Schwelle über dem Sprachpegel der Datei",
     ),
+    (
+        "deesser.enabled",
+        "De-Esser: Zischlaute dämpfen (aus = unverändert)",
+    ),
+    (
+        "deesser.frequency_hz",
+        "Mitte des Zischlaut-Bands, 4–10 kHz",
+    ),
     ("loudness.target_lufs", "Ziel-Lautheit"),
+    (
+        "loudness.measure",
+        "integrated, dialog (nur Sprache) oder rms (ACX/Audible, Ziel loudness.target_rms_dbfs)",
+    ),
+    ("loudness.dual_mono", "Mono wie Stereo messen (−3 LU)"),
     (
         "loudness.mode",
         "per-file oder album (ein Gain für alle Dateien)",

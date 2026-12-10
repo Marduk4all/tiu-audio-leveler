@@ -73,7 +73,7 @@ macro_rules! p {
 }
 
 /// Gruppen in Reihenfolge der Kette.
-pub const PARAM_GROUPS: [&str; 10] = [
+pub const PARAM_GROUPS: [&str; 11] = [
     "Brummfilter",
     "Hochpass",
     "Rauschreduktion",
@@ -81,6 +81,7 @@ pub const PARAM_GROUPS: [&str; 10] = [
     "Leveler",
     "Pausen-Absenkung",
     "Kompressor",
+    "De-Esser",
     "Lautheit",
     "Limiter",
     "Ausgabe",
@@ -146,6 +147,25 @@ pub const PARAMS: &[ParamSpec] = &[
         ParamKind::Bool,
         true,
         "Rauschprofil automatisch aus den ruhigsten Pausen, spektral abziehen. Aus: auch keine Knackser-Absenkung."
+    ),
+    p!(
+        "denoise.engine",
+        "Rauschreduktion",
+        "Verfahren",
+        ParamKind::Choice(&[
+            ("spectral", "Spektral (schnell, mit Rauschprofil)"),
+            ("ai", "KI (DeepFilterNet3, langsamer)")
+        ]),
+        true,
+        "KI entfernt auch kurze Störgeräusche (Tastatur, Klicks) und wechselndes Rauschen, braucht aber deutlich mehr Rechenzeit (≈ 10× Echtzeit je Kern). Gut für Sprache, nicht für Musik."
+    ),
+    p!(
+        "denoise.ai_reduction_db",
+        "Rauschreduktion",
+        "KI: max. Absenkung",
+        float(6.0, 100.0, "dB", 0),
+        false,
+        "Nur beim Verfahren KI. 100 = unbegrenzt; kleiner lässt etwas Raumklang stehen und klingt natürlicher."
     ),
     p!(
         "denoise.reduction_db",
@@ -436,6 +456,39 @@ pub const PARAMS: &[ParamSpec] = &[
         false,
         "Wie schnell er wieder loslässt. Kürzer = lebendiger, aber Pumpgefahr."
     ),
+    // ---- De-Esser
+    p!(
+        "deesser.enabled",
+        "De-Esser",
+        "De-Esser an",
+        ParamKind::Bool,
+        true,
+        "Dämpft scharfe Zischlaute (S, Sch, Z), ohne den Rest der Stimme anzutasten."
+    ),
+    p!(
+        "deesser.frequency_hz",
+        "De-Esser",
+        "Frequenz",
+        float(4000.0, 10000.0, "Hz", 0),
+        true,
+        "Mitte des Zischlaut-Bands. Männerstimmen eher 5–6 kHz, Frauenstimmen eher 7–8 kHz."
+    ),
+    p!(
+        "deesser.threshold_db",
+        "De-Esser",
+        "Schwelle",
+        float(-20.0, 0.0, "dB", 1),
+        false,
+        "Pegel des Bands relativ zum Gesamtpegel, ab dem abgesenkt wird. Niedriger = greift früher und häufiger ein."
+    ),
+    p!(
+        "deesser.max_reduction_db",
+        "De-Esser",
+        "Größte Absenkung",
+        float(0.0, 12.0, "dB", 1),
+        true,
+        "Obergrenze der Absenkung im Band. 4–8 dB klingen natürlich, mehr lispelt schnell."
+    ),
     // ---- Lautheit
     p!(
         "loudness.enabled",
@@ -464,6 +517,34 @@ pub const PARAMS: &[ParamSpec] = &[
         true,
         "Album nur für Folgen einer Produktion; sonst bleiben leise Dateien leise."
     ),
+    p!(
+        "loudness.measure",
+        "Lautheit",
+        "Messung",
+        ParamKind::Choice(&[
+            ("integrated", "Gesamtlautheit (LUFS)"),
+            ("dialog", "Dialog-Lautheit (nur Sprache)"),
+            ("rms", "Effektivwert (RMS, dBFS)")
+        ]),
+        true,
+        "Was auf das Ziel gebracht wird. Dialog ignoriert Musik, Geräusche und Pausen; RMS entspricht ACX/Audible."
+    ),
+    p!(
+        "loudness.target_rms_dbfs",
+        "Lautheit",
+        "Ziel-RMS",
+        float(-40.0, -5.0, "dBFS", 1),
+        false,
+        "Nur bei Messung „RMS“. ACX/Audible verlangt −23 bis −18 dBFS; −20 liegt in der Mitte."
+    ),
+    p!(
+        "loudness.dual_mono",
+        "Lautheit",
+        "Dual-Mono",
+        ParamKind::Bool,
+        false,
+        "Mono-Dateien so messen, als kämen sie aus zwei Lautsprechern: Das Ziel gilt dann für die Wiedergabe in Stereo (Mono-Messung 3 LU leiser)."
+    ),
     // ---- Limiter
     p!(
         "limiter.enabled",
@@ -480,6 +561,14 @@ pub const PARAMS: &[ParamSpec] = &[
         float(-20.0, 0.0, "dBTP", 1),
         true,
         "Obergrenze für Spitzen. Höher entlastet den Limiter, riskiert aber Verzerrungen nach MP3/AAC."
+    ),
+    p!(
+        "limiter.ceiling_auto",
+        "Limiter",
+        "Obergrenze automatisch",
+        ParamKind::Bool,
+        false,
+        "Wählt die Obergrenze nach Ausgabeformat: verlustfrei −1 dBTP, MP3/AAC/Opus ab 128 kbit/s −1,5, darunter −2. Ersetzt die feste Obergrenze."
     ),
     p!(
         "limiter.lookahead_ms",

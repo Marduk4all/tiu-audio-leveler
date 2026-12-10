@@ -1,0 +1,20 @@
+[package]
+name = "tiu-audio-leveler-ai"
+description = "TIU Audio Leveler: KI-Rauschminderung mit DeepFilterNet3 (eingebettetes Modell, reine Rust-Inferenz)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+authors.workspace = true
+
+[dependencies]
+deep_filter = { path = "../../vendor/deepfilter" }
+ndarray = "0.15"
+thiserror.workspace = true
+
+[lints]
+workspace = true

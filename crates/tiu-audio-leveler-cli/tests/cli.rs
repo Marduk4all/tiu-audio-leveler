@@ -49,6 +49,8 @@ fn process_folder_recursive_with_json_report() {
         s(&out),
         "--preset",
         "ebu-r128",
+        // Testsignal ist künstlich; die KI würde es als Rauschen entfernen.
+        "--spectral",
         "--report-json",
         s(&json),
         "-q",

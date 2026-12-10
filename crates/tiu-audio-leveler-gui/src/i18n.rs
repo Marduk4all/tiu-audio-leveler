@@ -60,6 +60,7 @@ impl Lang {
             (Lang::En, "Analyse") => "Analyzing",
             (Lang::En, "Messen") => "Measuring",
             (Lang::En, "Rendern") => "Rendering",
+            (Lang::En, "KI-Entrauschen") => "AI noise reduction",
             _ => de,
         }
     }
@@ -74,6 +75,7 @@ fn group_en(de: &str) -> Option<&'static str> {
         "Leveler" => "Leveler",
         "Pausen-Absenkung" => "Pause gate",
         "Kompressor" => "Compressor",
+        "De-Esser" => "De-esser",
         "Lautheit" => "Loudness",
         "Limiter" => "Limiter",
         "Ausgabe" => "Output",
@@ -83,6 +85,8 @@ fn group_en(de: &str) -> Option<&'static str> {
 
 fn choice_en(de: &str) -> Option<&'static str> {
     Some(match de {
+        "Spektral (schnell, mit Rauschprofil)" => "Spectral (fast, noise profile)",
+        "KI (DeepFilterNet3, langsamer)" => "AI (DeepFilterNet3, slower)",
         "Wiener (weniger Musical Noise)" => "Wiener (less musical noise)",
         "Power Subtraction (klassisch)" => "Power subtraction (classic)",
         "getrimmtes Mittel" => "trimmed mean",
@@ -99,6 +103,9 @@ fn choice_en(de: &str) -> Option<&'static str> {
         "Opus" => "Opus",
         "60 Hz" => "60 Hz",
         "pro Datei" => "per file",
+        "Gesamtlautheit (LUFS)" => "overall loudness (LUFS)",
+        "Dialog-Lautheit (nur Sprache)" => "dialog loudness (speech only)",
+        "Effektivwert (RMS, dBFS)" => "RMS (dBFS)",
         "Album (ein Gain für alle)" => "album (one gain for all)",
         "wie Eingabe" => "same as input",
         "16 bit" => "16 bit",
@@ -150,6 +157,14 @@ fn param_en(key: &str) -> Option<(&'static str, &'static str)> {
         "denoise.enabled" => (
             "Noise reduction on",
             "Noise profile taken automatically from the quietest pauses and subtracted spectrally. Off: no handling-noise reduction either.",
+        ),
+        "denoise.engine" => (
+            "Method",
+            "AI also removes short noises (keyboard, clicks) and changing noise, but needs far more processing time (≈ 10× real time per core). Good for speech, not for music.",
+        ),
+        "denoise.ai_reduction_db" => (
+            "AI: max. reduction",
+            "Only with the AI method. 100 = unlimited; lower keeps some room sound and sounds more natural.",
         ),
         "denoise.reduction_db" => (
             "Max. reduction",
@@ -275,6 +290,22 @@ fn param_en(key: &str) -> Option<(&'static str, &'static str)> {
             "Release",
             "How fast it lets go again. Shorter = livelier, but risk of pumping.",
         ),
+        "deesser.enabled" => (
+            "De-esser on",
+            "Tames harsh sibilants (S, Sh, Z) without touching the rest of the voice.",
+        ),
+        "deesser.frequency_hz" => (
+            "Frequency",
+            "Center of the sibilance band. Male voices more like 5–6 kHz, female voices 7–8 kHz.",
+        ),
+        "deesser.threshold_db" => (
+            "Threshold",
+            "Band level relative to the overall level above which it is reduced. Lower = acts earlier and more often.",
+        ),
+        "deesser.max_reduction_db" => (
+            "Maximum reduction",
+            "Upper limit of the reduction in the band. 4–8 dB sounds natural, more quickly causes a lisp.",
+        ),
         "loudness.enabled" => (
             "Normalize",
             "Brings the integrated loudness (EBU R128) to the target.",
@@ -282,6 +313,18 @@ fn param_en(key: &str) -> Option<(&'static str, &'static str)> {
         "loudness.target_lufs" => (
             "Target loudness",
             "Overall loudness. Platforms usually normalize to −14 to −16 LUFS.",
+        ),
+        "loudness.measure" => (
+            "Measurement",
+            "What is brought to the target. Dialog ignores music, noise and pauses; RMS matches ACX/Audible.",
+        ),
+        "loudness.target_rms_dbfs" => (
+            "Target RMS",
+            "Only with measurement “RMS”. ACX/Audible requires −23 to −18 dBFS; −20 is the middle.",
+        ),
+        "loudness.dual_mono" => (
+            "Dual mono",
+            "Measure mono files as if played from two speakers: the target then applies to stereo playback (mono measurement 3 LU quieter).",
         ),
         "loudness.mode" => (
             "Mode",
@@ -291,6 +334,10 @@ fn param_en(key: &str) -> Option<(&'static str, &'static str)> {
         "limiter.ceiling_dbtp" => (
             "Ceiling",
             "Upper limit for peaks. Higher relieves the limiter, but risks distortion after MP3/AAC.",
+        ),
+        "limiter.ceiling_auto" => (
+            "Automatic ceiling",
+            "Chooses the ceiling by output format: lossless −1 dBTP, MP3/AAC/Opus from 128 kbit/s −1.5, below that −2. Replaces the fixed ceiling.",
         ),
         "limiter.lookahead_ms" => ("Lookahead", "How far ahead the limiter looks."),
         "limiter.release_ms" => ("Release", "How fast the limiter lets go again."),
@@ -337,7 +384,7 @@ mod tests {
         for n in PRESET_NAMES {
             assert!(!preset_en(n).is_empty(), "Preset {n}");
         }
-        for p in [Pass::Analyze, Pass::Measure, Pass::Render] {
+        for p in [Pass::Ai, Pass::Analyze, Pass::Measure, Pass::Render] {
             assert_ne!(Lang::En.pass(p.label()), p.label());
         }
     }

@@ -15,8 +15,9 @@ use tiu_audio_leveler_cli::summary::{
     self, FileOutcome, JsonMeta, print_album, print_summary, write_json,
 };
 use tiu_audio_leveler_pipeline::{
-    CancelToken, JobOptions, Metadata, NoProgress, PRESET_NAMES, ProgressSink, Settings,
-    analyze_file, learn_profile, load_profile, preset_description, run_batch, save_profile,
+    CancelToken, DenoiseEngine, JobOptions, Metadata, NoProgress, PRESET_NAMES, ProgressSink,
+    Settings, analyze_file, learn_profile, load_profile, preset_description, run_batch,
+    save_profile,
 };
 
 const EXIT_FAILURES: u8 = 1;
@@ -194,10 +195,23 @@ fn cmd_process(a: ProcessArgs, quiet: bool) -> Result<u8> {
     if let Some(m) = a.loudness_mode {
         settings.loudness.mode = m.into();
     }
+    if let Some(m) = a.measure {
+        settings.loudness.measure = m.into();
+    }
+    if let Some(t) = a.target_rms {
+        settings.loudness.target_rms_dbfs = t;
+    }
+    if a.dual_mono {
+        settings.loudness.dual_mono = true;
+    }
+    if a.ceiling_auto {
+        settings.limiter.ceiling_auto = true;
+    }
     if let Some(t) = a.target_lufs {
         settings.loudness.target_lufs = t;
     }
     if let Some(c) = a.ceiling_dbtp {
+        settings.limiter.ceiling_auto = false;
         settings.limiter.ceiling_dbtp = c;
     }
     if let Some(b) = a.bit_depth {
@@ -214,6 +228,17 @@ fn cmd_process(a: ProcessArgs, quiet: bool) -> Result<u8> {
     }
     if let Some(r) = a.reduction_db {
         settings.denoise.reduction_db = r;
+    }
+    if a.ai {
+        settings.denoise.enabled = true;
+        settings.denoise.engine = DenoiseEngine::Ai;
+    }
+    if a.spectral {
+        settings.denoise.enabled = true;
+        settings.denoise.engine = DenoiseEngine::Spectral;
+    }
+    if let Some(r) = a.ai_reduction_db {
+        settings.denoise.ai_reduction_db = r;
     }
     if let Some(g) = a.gain_rule {
         settings.denoise.gain_rule = g.into();
@@ -261,6 +286,16 @@ fn cmd_process(a: ProcessArgs, quiet: bool) -> Result<u8> {
     if a.no_compression {
         settings.compressor.enabled = false;
     }
+    if let Some(d) = a.deesser {
+        if !(0.0..=12.0).contains(&d) {
+            bail!("--deesser muss zwischen 0 und 12 dB liegen");
+        }
+        settings.deesser.enabled = true;
+        settings.deesser.max_reduction_db = d;
+    }
+    if a.no_deesser {
+        settings.deesser.enabled = false;
+    }
     if let Some(f) = a.pause_floor {
         settings.gate.enabled = true;
         settings.gate.floor_dbfs = f;
@@ -295,6 +330,7 @@ fn cmd_process(a: ProcessArgs, quiet: bool) -> Result<u8> {
         export_delta: a.export_delta,
         metadata: metadata_from(a.meta.as_slice(), a.cover.as_deref())?,
         drop_input_metadata: a.no_metadata,
+        dry_mix: None,
     };
 
     let files = collect_inputs(&a.inputs, a.recursive)?;
@@ -311,7 +347,11 @@ fn cmd_process(a: ProcessArgs, quiet: bool) -> Result<u8> {
         settings.output.format,
         &a.naming,
         &preset_label,
-        settings.loudness.target_lufs,
+        if settings.loudness.measure == tiu_audio_leveler_pipeline::LoudnessMeasure::Rms {
+            settings.loudness.target_rms_dbfs
+        } else {
+            settings.loudness.target_lufs
+        },
         a.overwrite,
         a.skip_existing,
     )?;

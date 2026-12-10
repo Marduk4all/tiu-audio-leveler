@@ -6,17 +6,19 @@ TIU Audio Leveler (desktop app) and `tiu-audio-leveler` (command line) process s
 
 ```
 Hum removal → high-pass → noise reduction + handling-noise reduction → leveler (+ pause gate)
-          → compressor → loudness normalization → true-peak limiter → output
+          → compressor → de-esser → loudness normalization → true-peak limiter → output
 ```
 
 - **Hum removal:** Detects mains hum (50 or 60 Hz and harmonics) and removes it with narrow notch filters. Without detected hum nothing is changed.
 - **High-pass:** Removes rumble and footstep noise below about 70 Hz.
 - **Noise reduction:** The noise profile is taken automatically from the quietest pauses of each file and subtracted spectrally.
+- **AI noise reduction (default, `--spectral` switches to the spectral one):** DeepFilterNet3 runs in place of the spectral reduction and also removes short noises (keyboard, clicks) and changing noise. About 10× real time per core, speech only, and the result can differ in the last bits between processors. See "AI noise reduction" below.
 - **Handling-noise reduction:** Detects handling noise and knocks (low-frequency disturbances without speech content) and reduces the lows there. The leveler does not boost them.
 - **Leveler:** Evens out speakers and phrases of different loudness. Gain changes happen in the pauses, and pauses are not raised.
 - **Pause gate** (optional, off by default): Lowers speech pauses to a target level.
 - **Compressor:** Gently catches short loud passages (laughter, exclamations) before the limiter has to clamp hard.
-- **Normalization:** Brings the integrated loudness (ITU-R BS.1770-4 / EBU R128) to the target, per file or as an album.
+- **De-esser** (optional, off by default): Tames harsh sibilants (S, Sh, Z) in a narrow band. It acts only when the band is much louder than the rest of the signal, so voices and vowels stay untouched.
+- **Normalization:** Brings the integrated loudness (ITU-R BS.1770-4 / EBU R128) to the target, per file or as an album. Optionally the loudness of the speech only (dialog) or the RMS level (ACX/Audible) is used, and mono files can be measured as dual mono (section 6).
 - **True-peak limiter:** Keeps to the ceiling with 8× oversampling (default −1 dBTP).
 
 Input files are never modified.
@@ -129,6 +131,10 @@ Inputs can be individual audio files and folders (formats: section 9). With `-r`
 | `--preset <name or file.toml>` | `podcast-stereo` (default, natural, −16 LUFS), `podcast-kraeftig` (punchy: near-silent pauses, denser), `podcast-mono` (−19), `ebu-r128` (−23) or your own file |
 | `--target-lufs <LUFS>` | target loudness, e.g. `--target-lufs -18` |
 | `--ceiling-dbtp <dBTP>` | true-peak ceiling, e.g. `--ceiling-dbtp -2` |
+| `--ceiling-auto` | choose the ceiling by output format (lossless −1, MP3/AAC/Opus from 128 kbit/s −1.5, below −2 dBTP) |
+| `--measure integrated\|dialog\|rms` | what is brought to the target, see section 6 |
+| `--target-rms <dBFS>` | target for `--measure rms` (default −20) |
+| `--dual-mono` | measure mono files as if played from two speakers (−3 LU), see section 6 |
 | `--loudness-mode per-file\|album` | loudness per file (default) or one shared gain, see section 6 |
 | `--bit-depth same\|16\|24\|32f` | output bit depth (default `same`; 32-bit int inputs become 24 bit) |
 | `--format wav\|flac\|mp3\|m4a\|opus` | output format (default `wav`; only `m4a` needs `ffmpeg`) |
@@ -139,12 +145,16 @@ Inputs can be individual audio files and folders (formats: section 9). With `-r`
 | `--no-metadata` | don't copy metadata from the input |
 | `--hum auto\|50\|60`, `--no-hum` | hum removal: only when detected (default), always at 50/60 Hz, or off |
 | `--reduction-db <dB>` | maximum noise reduction (default 12) |
+| `--ai` | AI noise reduction (DeepFilterNet3); this is the default |
+| `--spectral` | spectral noise reduction instead of the AI (faster) |
+| `--ai-reduction-db <dB>` | strongest AI reduction, 6–100 (default 60; 100 = unlimited); lower sounds more natural |
 | `--leveler-strength <0–130>` | leveler strength in percent (default 130; above 100 overcorrects) |
 | `--highpass <Hz>` | high-pass frequency (default 70) |
 | `--knock-reduction <dB>` | reduction of the lows in knocks (default 15; 0 = detect only) |
 | `--compression <0–100>` | compressor in percent (default 40) |
 | `--pause-floor <dBFS>` | turn on the pause gate with this target pause level, e.g. `-60` |
-| `--no-denoise`, `--no-leveler`, `--no-normalize`, `--no-limiter`, `--no-highpass`, `--no-knock`, `--no-compression`, `--no-pause-floor` | turn off individual stages |
+| `--deesser <dB>`, `--no-deesser` | de-esser on with this maximum reduction (0–12 dB, e.g. 6), or off (default) |
+| `--no-denoise`, `--no-leveler`, `--no-normalize`, `--no-limiter`, `--no-highpass`, `--no-knock`, `--no-compression`, `--no-pause-floor`, `--no-deesser` | turn off individual stages |
 | `--set <KEY=VALUE>` | override any setting, can be repeated, see section 5 |
 | `--naming "<pattern>"` | output file name; placeholders `{stem}`, `{ext}`, `{preset}`, `{lufs}` |
 | `--overwrite` / `--skip-existing` | replace or skip existing output files (with neither: abort) |
@@ -189,7 +199,7 @@ A simple interface for testing: import files, adjust all settings, export result
   <img src="images/gui-result-en.png" width="420" alt="Result after export">
 </p>
 <p align="center">
-  <img src="images/gui-preview-en.png" width="420" alt="Preview: waveform of the original (A) and the processed version (B), Play button and A/B switch">
+  <img src="images/gui-preview-en.png" width="420" alt="Preview: waveform of the original (A) and the processed version (B), Play button, A/B switch and mix slider">
 </p>
 
 The window is laid out from top to bottom:
@@ -202,12 +212,13 @@ The window is laid out from top to bottom:
 2. **Settings:**
    - Choose a preset, load your own preset, or save the current values as a preset. The saved file also works with `tiu-audio-leveler --preset`.
    - "Reset" restores the selected or loaded preset.
-   - Below that are all settings, grouped by stage. Each group shows the important controls at the top and the rest under "Fine tuning". Hover over a control to see the short description from section 4.
+   - Below that is the collapsible menu **"Processing stages"** (closed at start) with all settings, grouped by stage. Only one group is open at a time; opening another closes the previous one. Each group shows the important controls at the top and the rest under "Fine tuning". Hover over a control to see the short description from section 4.
 3. **Preview:** Listen to one file before exporting.
    - Choose a file and click **"Calculate preview"**. The file is processed with the current settings, exactly like the export, but into a temporary file; nothing is written next to the original. A progress bar and "Cancel" appear while it runs.
    - The waveform shows the original (**A**, top) and the processed version (**B**, bottom). Zoom with ⌘/Ctrl + mouse wheel or a pinch gesture, move sideways by swiping or dragging the bar below, "Whole file" zooms out again. Hover over the waveform to see the time and the peak level of both versions.
    - **"▶ Play"** (or the space bar) starts and stops playback. Click into the waveform to jump. **A / B** (or the keys A and B) switch between original and processed version at the same position, with a short crossfade.
    - **"Match the original's loudness"** (on by default) raises or lowers the original while listening, so the processed version does not sound better just because it is louder. Next to it: loudness of both versions and the true peak of the result.
+   - **Mix slider** (0–100 %) blends smoothly between the original (left) and the processed version (right), like a dry/wet control. With "Match the original's loudness" the original is level-compensated, so you hear how much of the processing you need. The export contains exactly this mix (the original with the same level compensation, blended with the finished result and sent through the true-peak limiter again if it is on). A line "Mix (as exported)" shows the loudness and true peak of exactly that mix (measured after you let go of the slider). While listening, the mix is only hard-limited at full scale, so peaks above the limiter ceiling are tamed only in the export; the A/B buttons and keys A/B switch back to the pure versions, and the export is then the normal result.
    - If you change a setting or choose another file, a note says that the preview is out of date. It is recalculated only when you click the button again.
    - In album mode the preview normalizes the one file on its own; the export normalizes all files together.
 4. **Export / Cancel** at the bottom of the window, next to the number of parallel files and the status (ready, working, done, cancelled), with overall and per-file progress. Cancelling deletes partial files.
@@ -237,6 +248,7 @@ What was actually applied is in the report. Only target loudness, peak ceiling a
 | `--reduction-db` | 12 dB | 15 dB | Less noise. Above about 15–18 dB, "bubbly" artifacts become likely. |
 | `--leveler-strength` | 130 % | 130 % | Also evens out large distance changes (1 m ↔ 5 cm); quiet passages end up slightly above loud ones. 100 % = equally loud; 60 % is more natural and lively, but level differences stay audible. |
 | `--compression` | 40 % (1.5:1) | 60 % (2:1) | Loud passages denser. Too high sounds squashed. |
+| `--deesser` | off | off | Tames sibilants; 4–8 dB sounds natural, more quickly lisps. Frequency: `--set deesser.frequency_hz=7500` for higher voices. |
 | `--pause-floor` | off | −60 dBFS | Near-silent pauses. May "breathe" at pause edges. |
 | `--loudness-mode` | per-file | per-file | `album` only for episodes of one production. |
 
@@ -299,6 +311,8 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 | `highpass.enabled` | `true` | | high-pass on/off |
 | `highpass.frequency_hz` | 70 | 20–200 | cutoff frequency (Hz) |
 | `denoise.enabled` | `true` | | noise reduction on/off (without it, no handling-noise reduction either) |
+| `denoise.engine` | `ai` | `spectral`, `ai` | method: spectral (fast, noise profile) or AI (DeepFilterNet3) |
+| `denoise.ai_reduction_db` | 60 | 6–100 | AI only: strongest reduction (100 = unlimited) |
 | `denoise.gain_rule` | `wiener-dd` | `wiener-dd`, `subtract` | gain rule; `wiener-dd` produces less "musical noise" |
 | `denoise.reduction_db` | 12 | 0–40 | maximum reduction (dB) |
 | `denoise.oversubtraction` | 1.3 | 0.5–4 | overestimation of the noise |
@@ -333,11 +347,19 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 | `compressor.threshold_above_ref_db` | 8 | 0–20 | threshold above the file's speech level |
 | `compressor.attack_ms` | 5 | 0.5–50 | attack time |
 | `compressor.release_ms` | 150 | 20–1000 | release time |
+| `deesser.enabled` | `false` | | de-esser on/off |
+| `deesser.frequency_hz` | 6500 | 4000–10000 | centre of the sibilance band (lower for male, higher for female voices) |
+| `deesser.threshold_db` | −8 | −20–0 | band level relative to the overall level above which it is reduced |
+| `deesser.max_reduction_db` | 6 | 0–12 | largest reduction in the band (dB) |
 | `loudness.enabled` | `true` | | normalization on/off |
 | `loudness.target_lufs` | −16 | −70 to −5 | target loudness |
 | `loudness.mode` | `per-file` | `per-file`, `album` | see section 6 |
+| `loudness.measure` | `integrated` | `integrated`, `dialog`, `rms` | what is brought to the target, see section 6 |
+| `loudness.target_rms_dbfs` | −20 | −40 to −5 | target for `rms` (dBFS) |
+| `loudness.dual_mono` | `false` | | measure mono files as dual mono (−3 LU) |
 | `limiter.enabled` | `true` | | limiter on/off |
 | `limiter.ceiling_dbtp` | −1 | −20–0 | true-peak ceiling |
+| `limiter.ceiling_auto` | `false` | | choose the ceiling by output format instead (−1, −1.5 or −2 dBTP) |
 | `limiter.lookahead_ms` | 5 | 0.5–50 | lookahead |
 | `limiter.release_ms` | 100 | 1–2000 | release time |
 | `limiter.oversampling` | 8 | 4, 8, 16 | oversampling of peak detection |
@@ -349,6 +371,18 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 
 ---
 
+## 5a. AI noise reduction
+
+`--ai` (the default; or `denoise.engine = "ai"`) replaces the spectral noise reduction with the neural network DeepFilterNet3 (MIT/Apache-2.0, built in, works offline).
+
+- **Good at:** short noises such as keyboard, clicks or mouse, and noise that changes over time. In the 0.5 trials with synthetic test noise it gained up to about 11 dB (SI-SDR) over the spectral method for keyboard clicks and only about 1 dB for steady noise.
+- **Not good at:** other voices (the network treats speech as wanted signal), music, and very strong noise (voices can sound "underwater").
+- **Speed:** about 10× real time per core. A one-hour file takes about six minutes. Progress shows as "AI noise reduction".
+- **How:** the audio is converted to 48 kHz (the only rate the network supports), cleaned, converted back and passed on to the other stages at its original rate with exactly the same length. This needs temporary disk space of about 4 bytes per sample (a one-hour stereo file at 48 kHz: about 1.4 GB). With `--ai` the spectral noise reduction and its noise profile are skipped; hum filter and high-pass run afterwards.
+- **Strength:** `--ai-reduction-db 15` (default 60) limits the reduction and keeps some room sound.
+- **Reproducibility:** on one computer the result is identical every time; between different processors or operating systems the last bits can differ.
+- The JSON report has an `ai_denoise` block (model, strength, resampling, time).
+
 ## 6. Loudness: per file or as an album
 
 **Per file** (default): Each file reaches the target on its own.
@@ -356,6 +390,22 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 **Album** (`--loudness-mode album`): All files of one run get the **same** gain, and their combined loudness reaches the target. Differences between the files are kept, e.g. a quieter intro compared with the main part. To do this, all files are analyzed first and rendered only afterwards. An album line with gain and album loudness appears above the table.
 
 Files with errors and skipped files (`--skip-existing`) don't count towards the album loudness.
+
+### What is measured (`--measure`)
+
+- **`integrated`** (default): the overall loudness of the file (EBU R128). Unchanged from earlier versions.
+- **`dialog`**: the loudness of the **speech sections only**. Music, noise and pauses don't count, so speech reaches the target even if a loud jingle is in the file. The speech sections are taken from the program's speech detection and measured one after the other; if no speech is found, the overall loudness is used and a note says so.
+- **`rms`**: the unweighted RMS level of the whole file in dBFS, as ACX/Audible require (−23 to −18 dBFS, peaks below −3 dB). Target: `--target-rms` (default −20). For ACX also set `--ceiling-dbtp -3`.
+
+With `dialog` and `rms` the report block `normalization` shows the measured value before and after and the target (LUFS or dBFS). The measured values `loudness_in` / `loudness_out` stay the overall loudness.
+
+### Dual mono
+
+A mono file counts as a single speaker in the EBU R128 measurement, so played from two speakers it is 3 LU louder than measured. With `--dual-mono` the target applies to that stereo playback: mono files are measured 3.01 LU lower. Stereo files are not affected. (The preset `podcast-mono` with −19 LUFS achieves the same by a fixed value.)
+
+### Automatic ceiling
+
+`--ceiling-auto` picks the true-peak ceiling by output format: WAV and FLAC −1 dBTP; MP3, AAC and Opus −1.5 dBTP from 128 kbit/s, below that −2 dBTP, because encoders overshoot more at low bitrates. A fixed `--ceiling-dbtp` replaces it.
 
 **Correction for heavy limiting:** When the limiter steps in, the loudness ends up slightly below the target. TIU Audio Leveler estimates this loss while measuring and compensates for it in the gain. If the finished file still misses the target by more than 0.3 LU, tiu-audio-leveler renders it again with an adjusted gain (in album mode, all files). This happens at most twice. Larger corrections (from 0.5 dB) are listed under "Hinweise" below the table.
 
@@ -397,7 +447,8 @@ The same input, settings and binary produce byte-identical outputs. Between diff
 - **Output:** WAV (16/24 bit or 32-bit float, RF64 from 4 GiB), FLAC (16/24 bit), MP3 and Opus are built in. AAC (M4A) needs an installed `ffmpeg`: it is looked for next to the program, on the search path and in the usual places (macOS: Homebrew, MacPorts). On Windows put `ffmpeg.exe` next to the program or on the `PATH`. If it is missing, AAC is greyed out in the app. Opus converts other sample rates to 48 kHz.
 - **Decoding:** Inputs other than WAV are first decoded into a temporary WAV file, which needs free space in the system's temp folder (up to about 1.4 GB per hour of stereo audio). It is deleted afterwards.
 - **Lossy output:** Encoding to MP3, AAC or Opus can raise the true peak slightly. The reported loudness and peak refer to the signal before encoding. For a safer margin use `--ceiling-dbtp -1.5` or `-2`.
-- **Metadata:** Title, artist, album, genre, date, comment, track numbers and cover are copied from the input. Not supported in WAV files over 4 GiB. BWF `bext`, iXML and markers are not preserved yet.
+- **Metadata:** Title, artist, album, genre, date, comment, track numbers and cover are copied from the input. Not supported in WAV files over 4 GiB. For **WAV in, WAV out** the broadcast chunks are kept too (next paragraph). Other output formats don't carry them.
+- **Broadcast WAV (BWF), iXML and markers:** `bext` (description, originator, time reference, coding history), `iXML` and cue markers with their names (`cue ` and `LIST/adtl`) are copied into a WAV output unchanged. Length and timing don't change, so the time reference and marker positions stay valid. The loudness fields of `bext` (version 2) describe the signal and are overwritten with the measured values of the output; a `bext` chunk of version 0 or 1 is kept as it is. If the channel count changes (`--mono` on a stereo file) the `iXML` track list would no longer fit and is left out, with a note. `--no-metadata` drops these chunks as well. The report block `broadcast` lists what was kept.
 - **Long files:** Memory use is nearly constant; a 3-hour stereo file needs about 100 MB. In album mode, about 10 MB per hour of audio per file stays in memory until rendering.
 - **Speed:** On a current computer about 55× real time per file with all stages (measured on a 1-hour stereo file). Very short files with a subsequent loudness correction are slower. Several files run in parallel.
 - **Cannot be repaired:** Inputs that are already clipped. They are detected and reported.
@@ -418,7 +469,7 @@ track later, the output begins with the corresponding amount of silence.
 
 Two kinds of source do not state their delay: raw AAC (`.aac`) and MP3 without
 a LAME header. They may be late by about 20–45 ms; the program prints a notice.
-Time codes from Broadcast WAV files (`bext`) are not carried over.
+Time codes from Broadcast WAV files (`bext`) stay valid for WAV output (see above); other output formats don't carry them.
 
 After every export to MP3, M4A, Opus or FLAC the program decodes the finished
 file and compares it with the render at three loud places. If it is off by 1

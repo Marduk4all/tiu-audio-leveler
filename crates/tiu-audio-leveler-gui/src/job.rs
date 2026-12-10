@@ -13,7 +13,7 @@ use tiu_audio_leveler_cli::batch::run_plan;
 use tiu_audio_leveler_cli::inputs::{InputFile, Job, collect_inputs, output_extension};
 use tiu_audio_leveler_cli::summary::FileOutcome;
 use tiu_audio_leveler_pipeline::{
-    AlbumReport, CancelToken, JobOptions, Metadata, OutputFormat, ProgressSink, Settings,
+    AlbumReport, CancelToken, DryMix, JobOptions, Metadata, OutputFormat, ProgressSink, Settings,
 };
 
 /// Kennzeichen exportierter Dateien im Dateinamen.
@@ -39,6 +39,8 @@ pub struct Request {
     pub jobs: usize,
     /// Vorgaben für die Metadaten aller Ausgaben.
     pub metadata: Metadata,
+    /// Mischung mit dem Original (aus dem Mix-Regler der Vorschau).
+    pub dry_mix: Option<DryMix>,
 }
 
 /// Geplanter Stapel: Anzeigenamen und Aufträge.
@@ -179,6 +181,7 @@ pub fn execute(
         &req.settings,
         &JobOptions {
             metadata: req.metadata.clone(),
+            dry_mix: req.dry_mix,
             ..JobOptions::default()
         },
         req.jobs.max(1),

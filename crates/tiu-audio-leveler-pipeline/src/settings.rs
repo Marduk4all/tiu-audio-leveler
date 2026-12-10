@@ -15,6 +15,7 @@ pub struct Settings {
     pub leveler: LevelerSettings,
     pub gate: GateSettings,
     pub compressor: CompressorSettings,
+    pub deesser: DeesserSettings,
     pub loudness: LoudnessSettings,
     pub limiter: LimiterSettings,
     pub output: OutputSettings,
@@ -179,10 +180,45 @@ impl CompressorSettings {
     }
 }
 
+/// De-Esser: dämpft Zischlaute (S, Sch, Z) dynamisch, nach dem Kompressor.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DeesserSettings {
+    pub enabled: bool,
+    /// Mittenfrequenz des Zischlaut-Bands.
+    pub frequency_hz: f64,
+    /// Schwelle: Pegel des Bands relativ zum Gesamtpegel (dB, −20 bis 0).
+    pub threshold_db: f64,
+    /// Größte Absenkung im Band in dB.
+    pub max_reduction_db: f64,
+}
+
+impl Default for DeesserSettings {
+    fn default() -> Self {
+        DeesserSettings {
+            enabled: false,
+            frequency_hz: 6500.0,
+            threshold_db: -8.0,
+            max_reduction_db: 6.0,
+        }
+    }
+}
+
+impl DeesserSettings {
+    /// Wirkt der De-Esser überhaupt?
+    pub fn active(&self) -> bool {
+        self.enabled && self.max_reduction_db > 0.0
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct DenoiseSettings {
     pub enabled: bool,
+    /// Verfahren: eigener spektraler Entrauscher oder KI (DeepFilterNet3).
+    pub engine: DenoiseEngine,
+    /// Stärkste Absenkung der KI in dB (100 = unbegrenzt).
+    pub ai_reduction_db: f64,
     pub gain_rule: GainRuleSetting,
     /// Maximale Absenkung in dB.
     pub reduction_db: f64,
@@ -196,6 +232,16 @@ pub struct DenoiseSettings {
     /// Gemeinsamer Gain für beide Kanäle (erhält das Stereobild).
     pub stereo_link: bool,
     pub profile: ProfileSettings,
+}
+
+/// Verfahren der Rauschreduktion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DenoiseEngine {
+    /// Spektrale Rauschminderung mit Rauschprofil.
+    Spectral,
+    /// KI-Rauschminderung (DeepFilterNet3), 48 kHz intern, deutlich langsamer.
+    Ai,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -272,6 +318,8 @@ impl Default for DenoiseSettings {
     fn default() -> Self {
         DenoiseSettings {
             enabled: true,
+            engine: DenoiseEngine::Ai,
+            ai_reduction_db: 60.0,
             gain_rule: GainRuleSetting::WienerDd,
             reduction_db: 12.0,
             oversubtraction: 1.3,
@@ -341,7 +389,41 @@ pub struct LoudnessSettings {
     pub target_lufs: f64,
     /// Jede Datei einzeln oder ein gemeinsamer Gain für alle (Album).
     pub mode: LoudnessMode,
+    /// Was gemessen und auf das Ziel gebracht wird.
+    pub measure: LoudnessMeasure,
+    /// Ziel bei `measure = rms` in dBFS (ACX/Audible: −23 bis −18).
+    pub target_rms_dbfs: f64,
+    /// Mono-Datei so messen, als käme sie aus zwei Lautsprechern (−3 LU
+    /// gegenüber der Mono-Messung nach BS.1770). Nur bei Mono-Ausgabe.
+    pub dual_mono: bool,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LoudnessMeasure {
+    /// Integrierte Lautheit (EBU R128, ITU-R BS.1770-4) über die ganze Datei.
+    Integrated,
+    /// Integrierte Lautheit nur über Sprachabschnitte (Musik, Geräusche und
+    /// Pausen zählen nicht).
+    Dialog,
+    /// Ungewichteter Effektivwert über die ganze Datei in dBFS (ACX/Audible).
+    Rms,
+}
+
+impl LoudnessSettings {
+    /// Das Ziel des Messwerts (LUFS bzw. bei RMS dBFS) für `channels`
+    /// Ausgabekanäle. Dual-Mono senkt das Ziel der Mono-Messung um 3,01 LU.
+    pub fn target(&self, channels: usize) -> f64 {
+        match self.measure {
+            LoudnessMeasure::Rms => self.target_rms_dbfs,
+            _ if self.dual_mono && channels == 1 => self.target_lufs - DUAL_MONO_OFFSET_LU,
+            _ => self.target_lufs,
+        }
+    }
+}
+
+/// 10·log10(2): Leistungsverdopplung beim Abspielen über zwei Lautsprecher.
+pub const DUAL_MONO_OFFSET_LU: f64 = 3.010_299_956_639_812;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -358,6 +440,8 @@ pub enum LoudnessMode {
 pub struct LimiterSettings {
     pub enabled: bool,
     pub ceiling_dbtp: f64,
+    /// Obergrenze automatisch nach Ausgabeformat wählen (statt `ceiling_dbtp`).
+    pub ceiling_auto: bool,
     pub lookahead_ms: f64,
     pub release_ms: f64,
     /// Oversampling der True-Peak-Detektion (mindestens 4).
@@ -434,6 +518,22 @@ impl OutputFormat {
     }
 }
 
+impl LimiterSettings {
+    /// Wirksame Obergrenze in dBTP. „Auto“ wählt nach Ausgabeformat: verlustfrei
+    /// −1; verlustbehaftet −1,5 ab 128 kbit/s, darunter −2 (Encoder überschwingen
+    /// bei niedrigen Bitraten stärker).
+    pub fn ceiling(&self, output: &OutputSettings) -> f64 {
+        if !self.ceiling_auto {
+            return self.ceiling_dbtp;
+        }
+        match output.format {
+            OutputFormat::Wav | OutputFormat::Flac => -1.0,
+            _ if output.bitrate_kbps >= 128 => -1.5,
+            _ => -2.0,
+        }
+    }
+}
+
 impl OutputSettings {
     /// Nachträgliche Wandlung der gerenderten WAV-Datei, falls nötig.
     pub fn encoding(&self) -> Option<Encoding> {
@@ -471,6 +571,9 @@ impl Default for LoudnessSettings {
             enabled: true,
             target_lufs: -16.0,
             mode: LoudnessMode::PerFile,
+            measure: LoudnessMeasure::Integrated,
+            target_rms_dbfs: -20.0,
+            dual_mono: false,
         }
     }
 }
@@ -480,6 +583,7 @@ impl Default for LimiterSettings {
         LimiterSettings {
             enabled: true,
             ceiling_dbtp: -1.0,
+            ceiling_auto: false,
             lookahead_ms: 5.0,
             release_ms: 100.0,
             oversampling: 8,
@@ -549,6 +653,7 @@ impl Settings {
             leveler: LevelerSettings::default(),
             gate: GateSettings::default(),
             compressor: CompressorSettings::default(),
+            deesser: DeesserSettings::default(),
             loudness: LoudnessSettings {
                 target_lufs: target,
                 ..LoudnessSettings::default()
@@ -699,7 +804,20 @@ impl Settings {
         if !(0.5..=50.0).contains(&c.attack_ms) || !(20.0..=1000.0).contains(&c.release_ms) {
             return Err("compressor: attack_ms 0,5–50, release_ms 20–1000".into());
         }
+        let e = &self.deesser;
+        if !(4000.0..=10000.0).contains(&e.frequency_hz) {
+            return Err("deesser.frequency_hz muss zwischen 4000 und 10000 Hz liegen".into());
+        }
+        if !(-20.0..=0.0).contains(&e.threshold_db) {
+            return Err("deesser.threshold_db muss zwischen −20 und 0 dB liegen".into());
+        }
+        if !(0.0..=12.0).contains(&e.max_reduction_db) {
+            return Err("deesser.max_reduction_db muss zwischen 0 und 12 dB liegen".into());
+        }
         let d = &self.denoise;
+        if !(6.0..=100.0).contains(&d.ai_reduction_db) {
+            return Err("denoise.ai_reduction_db muss zwischen 6 und 100 dB liegen".into());
+        }
         if !(0.0..=40.0).contains(&d.reduction_db) {
             return Err("denoise.reduction_db muss zwischen 0 und 40 dB liegen".into());
         }
@@ -757,6 +875,12 @@ impl Settings {
                 l.target_lufs
             ));
         }
+        if !(-40.0..=-5.0).contains(&l.target_rms_dbfs) {
+            return Err(format!(
+                "loudness.target_rms_dbfs = {} liegt außerhalb von −40 … −5 dBFS",
+                l.target_rms_dbfs
+            ));
+        }
         if !BITRATES.contains(&self.output.bitrate_kbps) {
             return Err("output.bitrate_kbps: 64, 96, 128, 160, 192, 256 oder 320".into());
         }
@@ -777,6 +901,13 @@ impl Settings {
             return Err("limiter.oversampling muss 4, 8 oder 16 sein".into());
         }
         Ok(())
+    }
+}
+
+impl Settings {
+    /// Läuft die KI-Rauschminderung (statt der spektralen)?
+    pub fn ai_denoise(&self) -> bool {
+        self.denoise.enabled && self.denoise.engine == DenoiseEngine::Ai
     }
 }
 

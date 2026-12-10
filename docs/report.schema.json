@@ -275,6 +275,30 @@
       },
       "description": "Rauschreduktion: Profil und Wirkung."
     },
+    "ai_denoise": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "max_reduction_db",
+        "resampled",
+        "elapsed_s"
+      ],
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "max_reduction_db": {
+          "type": "number"
+        },
+        "resampled": {
+          "type": "boolean"
+        },
+        "elapsed_s": {
+          "type": "number"
+        }
+      }
+    },
     "leveler": {
       "type": "object",
       "additionalProperties": false,
@@ -346,10 +370,14 @@
         "sync_check",
         "highpass_hz",
         "denoise",
+        "ai_denoise",
         "knock",
         "leveler",
         "gate",
         "compressor",
+        "deesser",
+        "normalization",
+        "broadcast",
         "normalization_gain_db",
         "loudness_correction_db",
         "limiter",
@@ -520,6 +548,16 @@
             }
           ]
         },
+        "ai_denoise": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ai_denoise"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "knock": {
           "oneOf": [
             {
@@ -554,6 +592,36 @@
           "oneOf": [
             {
               "$ref": "#/$defs/compressor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "deesser": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/deesser"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "normalization": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/normalization"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "broadcast": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/broadcast"
             },
             {
               "type": "null"
@@ -776,6 +844,7 @@
         "leveler",
         "gate",
         "compressor",
+        "deesser",
         "loudness",
         "limiter",
         "output"
@@ -833,6 +902,8 @@
           "type": "object",
           "required": [
             "enabled",
+            "engine",
+            "ai_reduction_db",
             "gain_rule",
             "reduction_db",
             "oversubtraction",
@@ -847,6 +918,15 @@
           "properties": {
             "enabled": {
               "type": "boolean"
+            },
+            "engine": {
+              "enum": [
+                "spectral",
+                "ai"
+              ]
+            },
+            "ai_reduction_db": {
+              "type": "number"
             },
             "gain_rule": {
               "enum": [
@@ -1042,13 +1122,46 @@
             }
           }
         },
+        "deesser": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "frequency_hz",
+            "threshold_db",
+            "max_reduction_db"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "frequency_hz": {
+              "type": "number",
+              "minimum": 4000,
+              "maximum": 10000
+            },
+            "threshold_db": {
+              "type": "number",
+              "minimum": -20,
+              "maximum": 0
+            },
+            "max_reduction_db": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 12
+            }
+          }
+        },
         "loudness": {
           "type": "object",
           "additionalProperties": false,
           "required": [
             "enabled",
             "target_lufs",
-            "mode"
+            "mode",
+            "measure",
+            "target_rms_dbfs",
+            "dual_mono"
           ],
           "properties": {
             "enabled": {
@@ -1062,6 +1175,19 @@
                 "per-file",
                 "album"
               ]
+            },
+            "measure": {
+              "enum": [
+                "integrated",
+                "dialog",
+                "rms"
+              ]
+            },
+            "target_rms_dbfs": {
+              "type": "number"
+            },
+            "dual_mono": {
+              "type": "boolean"
             }
           }
         },
@@ -1071,6 +1197,7 @@
           "required": [
             "enabled",
             "ceiling_dbtp",
+            "ceiling_auto",
             "lookahead_ms",
             "release_ms",
             "oversampling"
@@ -1081,6 +1208,9 @@
             },
             "ceiling_dbtp": {
               "type": "number"
+            },
+            "ceiling_auto": {
+              "type": "boolean"
             },
             "lookahead_ms": {
               "type": "number"
@@ -1225,6 +1355,90 @@
         }
       },
       "description": "Kompressor; Schwelle bezogen auf die Ausgabe."
+    },
+    "deesser": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frequency_hz",
+        "max_reduction_db",
+        "active_fraction"
+      ],
+      "properties": {
+        "frequency_hz": {
+          "type": "number"
+        },
+        "max_reduction_db": {
+          "type": "number",
+          "minimum": 0
+        },
+        "active_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "description": "De-Esser: Mittenfrequenz, größte Absenkung im Band, Anteil der Zeit mit Absenkung."
+    },
+    "normalization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "measure",
+        "before",
+        "after",
+        "target"
+      ],
+      "properties": {
+        "measure": {
+          "enum": [
+            "integrated",
+            "dialog",
+            "rms"
+          ]
+        },
+        "before": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "after": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "target": {
+          "type": "number"
+        }
+      },
+      "description": "Messwert der Normalisierung: LUFS bei integrated und dialog, dBFS bei rms. Dialog fällt ohne erkannte Sprache auf integrated zurück. Das Ziel ist bei Dual-Mono bereits um 3,01 LU gesenkt."
+    },
+    "broadcast": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "chunks",
+        "cue_points",
+        "bext_loudness_updated"
+      ],
+      "properties": {
+        "chunks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cue_points": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bext_loudness_updated": {
+          "type": "boolean"
+        }
+      },
+      "description": "Aus der WAV-Eingabe übernommene Broadcast-Chunks (bext, iXML, cue, LIST/adtl). Nur bei WAV-Ausgabe; bext_loudness_updated: Lautheitsfelder (bext Version 2) mit den Werten der Ausgabe überschrieben."
     }
   }
 }

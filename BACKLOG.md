@@ -1,8 +1,8 @@
 # Backlog: Funktionsumfang in Richtung Auphonic
 
-Stand: 2026-12-05, Ausgangsversion 0.3.0. Status: Version 0.4 (A1, A2, A3, A5, B1) als v0.4.0 veröffentlicht (2026-12-07); alles andere ist Planung.
+Stand: 2026-12-05, Ausgangsversion 0.3.0. Status: Version 0.4 (A1, A2, A3, A5, B1) als v0.4.0 veröffentlicht (2026-12-07); Version 0.5 (B3, B2, B11, A6) ist umgesetzt und auf 0.5.0 gesetzt, noch nicht veröffentlicht; alles andere ist Planung.
 
-**Offen aus 0.4:** Hörtest des Brummfilters an echten Aufnahmen; LGPL-Pflichten für LAME rechtlich prüfen (hätte vor dem Release geschehen sollen); Videoeingabe bleibt bei A7. Erledigt: Release-Bau auf Windows und Linux (v0.4.0).
+**Offen aus 0.4:** Hörtest des Brummfilters an echten Aufnahmen; LGPL-Pflichten für LAME (technisch geprüft und in `licenses/README.md` dokumentiert, 2026-12-07; Rechtsberatung steht aus); Videoeingabe bleibt bei A7. Erledigt: Release-Bau auf Windows und Linux (v0.4.0).
 
 ## Bewertung
 
@@ -51,7 +51,7 @@ Opus war zunächst über `ffmpeg` entschieden (2026-12-05) und ist seit dem 2026
 | A3 ✅ | Ausgabe MP3, AAC, Opus mit Bitrate und Mono-Downmix | P1 | M | mittel | MP3 mitliefern (LAME, LGPL); AAC über optionales `ffmpeg` (patentbehaftet); Opus fest eingebaut. |
 | A4 | Mehrere Ausgabeformate pro Lauf | P2 | S | niedrig | nach A2/A3 |
 | A5 ✅ | Metadaten übernehmen und bearbeiten (Titel, Autor, Album, Cover, ID3/Vorbis/MP4) | P1 | M | niedrig | nach A1/A3 |
-| A6 | BWF `bext`, iXML, Cue-Marker erhalten | P2 | S | niedrig | wichtig für Video und Rundfunk |
+| A6 ✅ | BWF `bext`, iXML, Cue-Marker erhalten | P2 | S | niedrig | wichtig für Video und Rundfunk |
 | A7 | Video rein/raus (Tonspur bearbeiten, Bild unverändert kopieren) | P2 | M | niedrig | über optionales, vorhandenes `ffmpeg` |
 | A8 | Überwachter Ordner (Watch Folder) | P3 | S | niedrig | CLI zuerst |
 | A9 | Variablen in Dateinamen und Metadaten | P3 | S | niedrig | Dateinamen-Muster gibt es schon |
@@ -61,8 +61,8 @@ Opus war zunächst über `ffmpeg` entschieden (2026-12-05) und ist seit dem 2026
 | ID | Feature | Prio | Aufwand | Risiko | Hinweise |
 |---|---|---|---|---|---|
 | B1 ✅ | Brummfilter 50/60 Hz + Harmonische, automatisch erkannt | P1 | S–M | niedrig | Pre-Chain ist vorbereitet |
-| B2 | KI-Rauschminderung für wechselnde Geräusche („Dynamic Denoiser“) | P1 | L | mittel | z. B. DeepFilterNet (Rust, MIT/Apache); Modellgröße, Tempo, Determinismus prüfen. Größte Qualitätslücke. |
-| B3 | De-Esser | P1 | S–M | niedrig | |
+| B2 ✅ | KI-Rauschminderung für wechselnde Geräusche („Dynamic Denoiser“) | P1 | L | mittel | Umgesetzt mit DeepFilterNet3 (`vendor/deepfilter` = libDF Commit 7b14b89, tract 0.21.4, Modell eingebaut). Einstellung `denoise.engine = ai`, `--ai`, `--ai-reduction-db`; Vorstufe in 48 kHz mit exakt gleicher Länge. Hörtest durch den Nutzer: klingt besser als der spektrale Entrauscher. Offen: tract-Sicherheitsmeldung RUSTSEC-2026-0217 (in `deny.toml` begründet ignoriert, Behebung ab tract 0.21.16 kollidiert mit wgpu), Brummfilter/Hochpass laufen nach der KI. |
+| B3 ✅ | De-Esser | P1 | S–M | niedrig | |
 | B4 | De-Plosive | P2 | M | mittel | baut auf der Griffgeräusch-Erkennung auf |
 | B5 | Enthallung (De-Reverb) | P2 | L | hoch | eventuell mit B2 durch ein Modell abgedeckt |
 | B6 | Auto-EQ für Stimme, je Sprecher und zeitvariabel | P2 | L | hoch | Vorstufe: einfacher Klang-EQ (S) |
@@ -70,7 +70,7 @@ Opus war zunächst über `ffmpeg` entschieden (2026-12-05) und ist seit dem 2026
 | B8 | Musik/Sprache unterscheiden, Musik anders leveln | P1 | L | mittel | schützt Jingles vor Rauschminderung und Pumpen |
 | B9 | Leveler-Modi: Kompressorstufen, Broadcast-Grenzen (MaxLRA, MaxS, MaxM) | P2 | M | niedrig | |
 | B10 | Mehrere Rauschprofile pro Datei | P2 | M | mittel | entfällt weitgehend, wenn B2 gut ist |
-| B11 | Normalisierung nach Dialog-Lautheit und RMS (ACX/Audible), Dual-Mono, Peak „Auto“ | P2 | S–M | niedrig | |
+| B11 ✅ | Normalisierung nach Dialog-Lautheit und RMS (ACX/Audible), Dual-Mono, Peak „Auto“ | P2 | S–M | niedrig | |
 | B12 | Sprache isolieren (alles außer Stimme entfernen) | P3 | M | mittel | nach B2 |
 | B13 | Bandbreitenerweiterung, „Studio Voice“ (Stimme rekonstruieren) | – | XL | hoch | generative Modelle, verfälscht möglicherweise das Original |
 

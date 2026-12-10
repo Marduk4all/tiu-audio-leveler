@@ -6,17 +6,19 @@ TIU Audio Leveler (Oberfläche) bzw. `tiu-audio-leveler` (Kommandozeile) bearbei
 
 ```
 Brummfilter → Hochpass → Rauschreduktion + Knackser-Absenkung → Leveler (+ Pausen-Absenkung)
-         → Kompressor → Loudness-Normalisierung → True-Peak-Limiter → Ausgabe
+         → Kompressor → De-Esser → Loudness-Normalisierung → True-Peak-Limiter → Ausgabe
 ```
 
 - **Brummfilter:** Erkennt Netzbrummen (50 oder 60 Hz samt Harmonischen) und entfernt es mit schmalen Kerbfiltern. Ohne erkanntes Brummen bleibt das Signal unverändert.
 - **Hochpass:** Entfernt Rumpeln und Trittschall unter etwa 70 Hz.
 - **Rauschreduktion:** Das Rauschprofil wird automatisch aus den ruhigsten Sprechpausen jeder Datei bestimmt und spektral abgezogen.
+- **KI-Rauschminderung (Standard, `--spectral` schaltet auf die spektrale um):** DeepFilterNet3 arbeitet statt der spektralen Rauschreduktion und entfernt auch kurze Störgeräusche (Tastatur, Klicks) und wechselndes Rauschen. Etwa 10-fache Echtzeit je Kern, nur für Sprache, das Ergebnis kann sich zwischen Prozessoren in den letzten Bits unterscheiden. Siehe „KI-Rauschminderung“ unten.
 - **Knackser-Absenkung:** Erkennt Griffgeräusche und Knackser (tieffrequente Störungen ohne Sprachanteil) und senkt dort die Tiefen ab. Der Leveler hebt sie nicht an.
 - **Leveler:** Gleicht unterschiedlich laute Sprecher und Phrasen an. Die Gain-Wechsel liegen in den Pausen, Pausen werden nicht angehoben.
 - **Pausen-Absenkung** (optional, Default aus): Senkt Sprechpausen auf einen Zielpegel ab.
 - **Kompressor:** Fängt kurze laute Stellen (Lachen, Ausrufe) sanft ab, bevor der Limiter hart begrenzen muss.
-- **Normalisierung:** Bringt die integrierte Lautheit (ITU-R BS.1770-4 / EBU R128) auf das Ziel, pro Datei oder als Album.
+- **De-Esser** (optional, standardmäßig aus): Dämpft scharfe Zischlaute (S, Sch, Z) in einem schmalen Band. Er greift nur ein, wenn das Band deutlich lauter ist als der Rest des Signals; Stimme und Vokale bleiben unberührt.
+- **Normalisierung:** Bringt die integrierte Lautheit (ITU-R BS.1770-4 / EBU R128) auf das Ziel, pro Datei oder als Album. Wahlweise zählt nur die Lautheit der Sprache (Dialog) oder der RMS-Pegel (ACX/Audible); Mono-Dateien lassen sich als Dual-Mono messen (Abschnitt 6).
 - **True-Peak-Limiter:** Hält die Obergrenze mit 8-fachem Oversampling ein (Default −1 dBTP).
 
 Eingabedateien werden nie verändert.
@@ -126,6 +128,10 @@ Eingaben können einzelne Audiodateien und Ordner sein (Formate: Abschnitt 9). M
 | `--preset <name or datei.toml>` | `podcast-stereo` (Default, natürlich, −16 LUFS), `podcast-kraeftig` (Pausen fast still, dichter), `podcast-mono` (−19), `ebu-r128` (−23) oder eigene Datei |
 | `--target-lufs <LUFS>` | Ziel-Lautheit, z. B. `--target-lufs -18` |
 | `--ceiling-dbtp <dBTP>` | Obergrenze des True Peak, z. B. `--ceiling-dbtp -2` |
+| `--ceiling-auto` | Obergrenze nach Ausgabeformat wählen (verlustfrei −1, MP3/AAC/Opus ab 128 kbit/s −1,5, darunter −2 dBTP) |
+| `--measure integrated\|dialog\|rms` | was auf das Ziel gebracht wird, siehe Abschnitt 6 |
+| `--target-rms <dBFS>` | Ziel für `--measure rms` (Default −20) |
+| `--dual-mono` | Mono-Dateien messen, als kämen sie aus zwei Lautsprechern (−3 LU), siehe Abschnitt 6 |
 | `--loudness-mode per-file\|album` | Lautheit pro Datei (Default) oder gemeinsamer Gain, siehe Abschnitt 6 |
 | `--bit-depth same\|16\|24\|32f` | Bittiefe der Ausgabe (Default `same`; 32-bit-int-Eingaben werden zu 24 bit) |
 | `--format wav\|flac\|mp3\|m4a\|opus` | Ausgabeformat (Default `wav`; nur `m4a` braucht `ffmpeg`) |
@@ -136,12 +142,16 @@ Eingaben können einzelne Audiodateien und Ordner sein (Formate: Abschnitt 9). M
 | `--no-metadata` | Metadaten der Eingabe nicht übernehmen |
 | `--hum auto\|50\|60`, `--no-hum` | Brummfilter: nur bei erkanntem Brummen (Default), immer auf 50/60 Hz oder aus |
 | `--reduction-db <dB>` | maximale Rauschabsenkung (Default 12) |
+| `--ai` | KI-Rauschminderung (DeepFilterNet3); ist der Standard |
+| `--spectral` | spektrale Rauschreduktion statt der KI (schneller) |
+| `--ai-reduction-db <dB>` | stärkste Absenkung der KI, 6–100 (Default 60; 100 = unbegrenzt); kleiner klingt natürlicher |
 | `--leveler-strength <0–130>` | Stärke des Levelers in Prozent (Default 130, über 100 überkorrigiert) |
 | `--highpass <Hz>` | Hochpass-Frequenz (Default 70) |
 | `--knock-reduction <dB>` | Absenkung der Tiefen in Knacksern (Default 15; 0 = nur erkennen) |
 | `--compression <0–100>` | Kompressor in Prozent (Default 40) |
 | `--pause-floor <dBFS>` | Pausen-Absenkung einschalten, Zielpegel der Pausen, z. B. `-60` |
-| `--no-denoise`, `--no-leveler`, `--no-normalize`, `--no-limiter`, `--no-highpass`, `--no-knock`, `--no-compression`, `--no-pause-floor` | einzelne Stufen abschalten |
+| `--deesser <dB>`, `--no-deesser` | De-Esser an mit dieser größten Absenkung (0–12 dB, z. B. 6) oder aus (Default) |
+| `--no-denoise`, `--no-leveler`, `--no-normalize`, `--no-limiter`, `--no-highpass`, `--no-knock`, `--no-compression`, `--no-pause-floor`, `--no-deesser` | einzelne Stufen abschalten |
 | `--set <SCHLÜSSEL=WERT>` | beliebige Einstellung überschreiben, mehrfach möglich, siehe Abschnitt 5 |
 | `--naming "<muster>"` | Dateiname der Ausgabe; Platzhalter `{stem}`, `{ext}`, `{preset}`, `{lufs}` |
 | `--overwrite` / `--skip-existing` | vorhandene Zieldateien ersetzen bzw. überspringen (ohne beides: Abbruch) |
@@ -186,7 +196,7 @@ Eine schlichte Oberfläche zum Testen: Dateien importieren, alle Einstellungen v
   <img src="images/gui-result-de.png" width="420" alt="Ergebnis nach dem Export">
 </p>
 <p align="center">
-  <img src="images/gui-preview-de.png" width="420" alt="Vorschau: Wellenform von Original (A) und bearbeiteter Fassung (B), Abspielen-Knopf und A/B-Umschalter">
+  <img src="images/gui-preview-de.png" width="420" alt="Vorschau: Wellenform von Original (A) und bearbeiteter Fassung (B), Abspielen-Knopf, A/B-Umschalter und Mix-Regler">
 </p>
 
 Das Fenster ist von oben nach unten aufgebaut:
@@ -195,12 +205,13 @@ Das Fenster ist von oben nach unten aufgebaut:
 2. **Einstellungen:**
    - Preset wählen, ein eigenes Preset laden oder die aktuellen Werte als Preset speichern. Die gespeicherte Datei funktioniert auch mit `tiu-audio-leveler --preset`.
    - „Zurücksetzen“ stellt das gewählte bzw. geladene Preset wieder her.
-   - Darunter alle Einstellungen nach Stufe gruppiert. Jede Gruppe zeigt oben die wichtigen Regler, „Feineinstellungen“ den Rest. Fährst du mit der Maus über einen Regler, erscheint die Kurzbeschreibung aus Abschnitt 4.
+   - Darunter das Einklappmenü **„Verarbeitungsstufen“** (anfangs zu) mit allen Einstellungen nach Stufe gruppiert. Es ist immer nur eine Gruppe offen; öffnest du eine andere, klappt die vorige zu. Jede Gruppe zeigt oben die wichtigen Regler, „Feineinstellungen“ den Rest. Fährst du mit der Maus über einen Regler, erscheint die Kurzbeschreibung aus Abschnitt 4.
 3. **Vorschau:** Eine Datei vor dem Export anhören.
    - Datei wählen und **„Vorschau berechnen“** klicken. Die Datei wird mit den aktuellen Einstellungen genau wie beim Export verarbeitet, aber in eine temporäre Datei; neben das Original wird nichts geschrieben. Währenddessen erscheinen ein Fortschrittsbalken und „Abbrechen“.
    - Die Wellenform zeigt das Original (**A**, oben) und die bearbeitete Fassung (**B**, unten). Zoomen mit ⌘/Strg + Mausrad oder Pinch-Geste, verschieben durch seitliches Wischen oder Ziehen der Leiste darunter, „Ganze Datei“ zoomt wieder heraus. Unter der Maus stehen Zeit und Spitzenpegel beider Fassungen.
    - **„▶ Abspielen“** (oder die Leertaste) startet und stoppt. Ein Klick in die Wellenform springt an diese Stelle. **A / B** (oder die Tasten A und B) schalten an derselben Stelle zwischen Original und Bearbeitung um, mit kurzer Überblendung.
    - **„Original auf gleiche Lautheit bringen“** (standardmäßig an) hebt oder senkt das Original beim Abhören auf die Lautheit des Ergebnisses. So klingt B nicht nur deshalb besser, weil es lauter ist. Daneben stehen die Lautheit beider Fassungen und der True Peak des Ergebnisses.
+   - **Mix-Regler** (0–100 %) mischt stufenlos zwischen Original (links) und Bearbeitet (rechts), wie ein Dry/Wet-Regler. Mit „Original auf gleiche Lautheit bringen“ ist das Original pegelkompensiert, so hörst du, wie viel von der Bearbeitung nötig ist. Der Export enthält genau diese Mischung (Original mit demselben Pegelausgleich, gemischt mit dem fertigen Ergebnis und, wenn an, noch einmal durch den True-Peak-Limiter geschickt). Eine Zeile „Mix (wie Export)“ zeigt Lautheit und True Peak genau dieser Mischung (gemessen, sobald du den Regler loslässt). Beim Abhören wird die Mischung nur bei Vollaussteuerung hart begrenzt, Spitzen über der Limiter-Obergrenze werden also erst im Export gezähmt; die A/B-Knöpfe und die Tasten A/B schalten wieder auf die reinen Fassungen um, der Export ist dann das normale Ergebnis.
    - Ändert man eine Einstellung oder wählt eine andere Datei, weist ein Hinweis darauf hin, dass die Vorschau veraltet ist. Neu gerechnet wird erst beim nächsten Klick auf den Knopf.
    - Im Album-Modus normalisiert die Vorschau die eine Datei für sich; der Export normalisiert alle gemeinsam.
 4. **Exportieren / Abbrechen** am unteren Fensterrand, daneben die Anzahl paralleler Dateien und der Status (bereit, in Arbeit, fertig, abgebrochen) mit Fortschritt gesamt und je Datei. Abbrechen löscht Teildateien.
@@ -230,6 +241,7 @@ Was tatsächlich angewendet wurde, steht im Report. Absolut gemeint sind nur Zie
 | `--reduction-db` | 12 dB | 15 dB | Weniger Rauschen. Ab etwa 15–18 dB drohen „blubbernde“ Artefakte. |
 | `--leveler-strength` | 130 % | 130 % | Gleicht auch starke Abstandswechsel (1 m ↔ 5 cm) aus; leise Stellen landen etwas über den lauten. 100 % = gleich laut, 60 % natürlicher und lebendiger, aber Pegelunterschiede bleiben hörbar. |
 | `--compression` | 40 % (1,5:1) | 60 % (2:1) | Laute Stellen dichter. Zu hoch klingt gepresst. |
+| `--deesser` | aus | aus | Zischlaute dämpfen; 4–8 dB klingen natürlich, mehr lispelt schnell. Frequenz: `--set deesser.frequency_hz=7500` für höhere Stimmen. |
 | `--pause-floor` | aus | −60 dBFS | Pausen fast still. Kann an Pausengrenzen „atmen“. |
 | `--loudness-mode` | per-file | per-file | `album` nur für Folgen einer Produktion. |
 
@@ -292,6 +304,8 @@ tiu-audio-leveler process a.wav -o fertig/ --set denoise.reduction_db=15 --set l
 | `highpass.enabled` | `true` | | Hochpass an/aus |
 | `highpass.frequency_hz` | 70 | 20–200 | Grenzfrequenz (Hz) |
 | `denoise.enabled` | `true` | | Rauschreduktion an/aus (ohne sie auch keine Knackser-Absenkung) |
+| `denoise.engine` | `ai` | `spectral`, `ai` | Verfahren: spektral (schnell, mit Rauschprofil) oder KI (DeepFilterNet3) |
+| `denoise.ai_reduction_db` | 60 | 6–100 | nur KI: stärkste Absenkung (100 = unbegrenzt) |
 | `denoise.gain_rule` | `wiener-dd` | `wiener-dd`, `subtract` | Gain-Regel; `wiener-dd` erzeugt weniger „Musical Noise“ |
 | `denoise.reduction_db` | 12 | 0–40 | maximale Absenkung (dB) |
 | `denoise.oversubtraction` | 1,3 | 0,5–4 | Überschätzung des Rauschens |
@@ -326,11 +340,19 @@ tiu-audio-leveler process a.wav -o fertig/ --set denoise.reduction_db=15 --set l
 | `compressor.threshold_above_ref_db` | 8 | 0–20 | Schwelle über dem Sprachpegel der Datei |
 | `compressor.attack_ms` | 5 | 0,5–50 | Ansprechzeit |
 | `compressor.release_ms` | 150 | 20–1000 | Rückstellzeit |
+| `deesser.enabled` | `false` | | De-Esser an/aus |
+| `deesser.frequency_hz` | 6500 | 4000–10000 | Mitte des Zischlaut-Bands (tiefer für Männer-, höher für Frauenstimmen) |
+| `deesser.threshold_db` | −8 | −20–0 | Pegel des Bands relativ zum Gesamtpegel, ab dem abgesenkt wird |
+| `deesser.max_reduction_db` | 6 | 0–12 | größte Absenkung im Band (dB) |
 | `loudness.enabled` | `true` | | Normalisierung an/aus |
 | `loudness.target_lufs` | −16 | −70 bis −5 | Ziel-Lautheit |
 | `loudness.mode` | `per-file` | `per-file`, `album` | siehe Abschnitt 6 |
+| `loudness.measure` | `integrated` | `integrated`, `dialog`, `rms` | was auf das Ziel gebracht wird, siehe Abschnitt 6 |
+| `loudness.target_rms_dbfs` | −20 | −40 bis −5 | Ziel bei `rms` (dBFS) |
+| `loudness.dual_mono` | `false` | | Mono-Dateien als Dual-Mono messen (−3 LU) |
 | `limiter.enabled` | `true` | | Limiter an/aus |
 | `limiter.ceiling_dbtp` | −1 | −20–0 | Obergrenze True Peak |
+| `limiter.ceiling_auto` | `false` | | Obergrenze stattdessen nach Ausgabeformat wählen (−1, −1,5 oder −2 dBTP) |
 | `limiter.lookahead_ms` | 5 | 0,5–50 | Vorausschau |
 | `limiter.release_ms` | 100 | 1–2000 | Rückstellzeit |
 | `limiter.oversampling` | 8 | 4, 8, 16 | Oversampling der Peak-Erkennung |
@@ -342,6 +364,18 @@ tiu-audio-leveler process a.wav -o fertig/ --set denoise.reduction_db=15 --set l
 
 ---
 
+## 5a. KI-Rauschminderung
+
+`--ai` (der Standard; oder `denoise.engine = "ai"`) ersetzt die spektrale Rauschreduktion durch das neuronale Netz DeepFilterNet3 (MIT/Apache-2.0, fest eingebaut, arbeitet offline).
+
+- **Gut bei:** kurzen Störgeräuschen wie Tastatur, Klicks oder Maus und bei Rauschen, das sich ändert. In den Versuchen zu 0.5 mit künstlichem Störschall brachte es bei Tastaturklicks bis zu etwa 11 dB (SI-SDR) mehr als das spektrale Verfahren, bei gleichmäßigem Rauschen nur etwa 1 dB.
+- **Nicht gut bei:** fremden Stimmen (das Netz hält Sprache für Nutzsignal), Musik und sehr starkem Rauschen (Stimmen können „unter Wasser“ klingen).
+- **Tempo:** etwa 10-fache Echtzeit je Kern. Eine Stunde Material braucht etwa sechs Minuten. Der Fortschritt heißt „KI-Entrauschen“.
+- **Ablauf:** Das Audio wird auf 48 kHz gewandelt (nur das kann das Netz), gereinigt, zurückgewandelt und mit der ursprünglichen Rate und exakt gleicher Länge an die übrigen Stufen gegeben. Dafür wird temporärer Plattenplatz von etwa 4 Byte je Sample gebraucht (eine Stunde Stereo bei 48 kHz: etwa 1,4 GB). Mit `--ai` entfallen die spektrale Rauschreduktion und ihr Rauschprofil; Brummfilter und Hochpass laufen danach.
+- **Stärke:** `--ai-reduction-db 15` (Standard 60) begrenzt die Absenkung und lässt etwas Raumklang stehen.
+- **Reproduzierbarkeit:** Auf einem Rechner ist das Ergebnis jedes Mal gleich; zwischen verschiedenen Prozessoren oder Betriebssystemen können die letzten Bits abweichen.
+- Der JSON-Report enthält einen Block `ai_denoise` (Modell, Stärke, Umrechnung, Zeit).
+
 ## 6. Lautheit: pro Datei oder als Album
 
 **Pro Datei** (Default): Jede Datei trifft das Ziel für sich.
@@ -349,6 +383,22 @@ tiu-audio-leveler process a.wav -o fertig/ --set denoise.reduction_db=15 --set l
 **Album** (`--loudness-mode album`): Alle Dateien eines Aufrufs bekommen **denselben** Gain. Ihre gemeinsame Lautheit trifft das Ziel. Unterschiede zwischen den Dateien bleiben erhalten, etwa ein leiseres Intro gegenüber dem Hauptteil. Dafür werden zuerst alle Dateien analysiert und erst danach gerendert. Vor der Tabelle steht eine Album-Zeile mit Gain und Album-Lautheit.
 
 Dateien mit Fehlern und übersprungene Dateien (`--skip-existing`) zählen nicht zur Album-Lautheit.
+
+### Was gemessen wird (`--measure`)
+
+- **`integrated`** (Default): die Gesamtlautheit der Datei (EBU R128). Unverändert gegenüber früheren Versionen.
+- **`dialog`**: die Lautheit **nur der Sprachabschnitte**. Musik, Geräusche und Pausen zählen nicht; die Sprache trifft das Ziel auch dann, wenn ein lautes Jingle in der Datei liegt. Die Sprachabschnitte stammen aus der Spracherkennung des Programms und werden hintereinander gemessen. Wird keine Sprache gefunden, gilt die Gesamtlautheit, und ein Hinweis sagt das.
+- **`rms`**: der ungewichtete Effektivwert der ganzen Datei in dBFS, wie ihn ACX/Audible verlangt (−23 bis −18 dBFS, Spitzen unter −3 dB). Ziel: `--target-rms` (Default −20). Für ACX zusätzlich `--ceiling-dbtp -3` setzen.
+
+Bei `dialog` und `rms` zeigt der Report-Block `normalization` den Messwert vor und nach der Bearbeitung und das Ziel (LUFS bzw. dBFS). Die Messwerte `loudness_in` / `loudness_out` bleiben die Gesamtlautheit.
+
+### Dual-Mono
+
+Eine Mono-Datei zählt bei der Messung nach EBU R128 wie ein einzelner Lautsprecher; über zwei Lautsprecher abgespielt ist sie 3 LU lauter als gemessen. Mit `--dual-mono` gilt das Ziel für diese Stereo-Wiedergabe: Mono-Dateien werden um 3,01 LU niedriger gemessen. Stereo-Dateien bleiben unberührt. (Das Preset `podcast-mono` mit −19 LUFS erreicht dasselbe über einen festen Wert.)
+
+### Automatische Obergrenze
+
+`--ceiling-auto` wählt die True-Peak-Obergrenze nach Ausgabeformat: WAV und FLAC −1 dBTP; MP3, AAC und Opus −1,5 dBTP ab 128 kbit/s, darunter −2 dBTP, weil Encoder bei niedrigen Bitraten stärker überschwingen. Ein fest gesetztes `--ceiling-dbtp` ersetzt sie.
 
 **Korrektur bei starkem Limiting:** Greift der Limiter ein, liegt die Lautheit etwas unter dem Ziel. TIU Audio Leveler schätzt diesen Verlust schon beim Messen und gleicht ihn im Gain aus. Weicht die fertige Datei trotzdem um mehr als 0,3 LU ab, rendert tiu-audio-leveler sie mit angepasstem Gain neu, im Album-Modus alle Dateien. Das passiert höchstens zweimal. Größere Korrekturen (ab 0,5 dB) nennt die Tabelle unter „Hinweise“.
 
@@ -390,7 +440,8 @@ Gleiche Eingabe, gleiche Einstellungen und gleiches Binary ergeben byte-identisc
 - **Ausgabe:** WAV (16/24 bit oder 32 bit float, ab 4 GiB RF64), FLAC (16/24 bit), MP3 und Opus sind eingebaut. AAC (M4A) braucht ein installiertes `ffmpeg`: Es wird neben dem Programm, im Suchpfad und an den üblichen Orten gesucht (macOS: Homebrew, MacPorts). Unter Windows legst du `ffmpeg.exe` neben die Programmdatei oder in den `PATH`. Fehlt es, ist AAC in der App ausgegraut. Opus rechnet andere Abtastraten auf 48 kHz um.
 - **Dekodieren:** Andere Eingaben als WAV werden zuerst in eine temporäre WAV-Datei dekodiert. Dafür braucht der Temp-Ordner des Systems Platz (bis etwa 1,4 GB je Stunde Stereo). Danach wird sie gelöscht.
 - **Verlustbehaftete Ausgabe:** MP3, AAC und Opus können den True Peak leicht anheben. Die berichteten Werte gelten für das Signal vor dem Kodieren. Mehr Reserve gibt `--ceiling-dbtp -1.5` oder `-2`.
-- **Metadaten:** Titel, Autor, Album, Genre, Datum, Kommentar, Titelnummern und Cover werden übernommen. In WAV-Dateien über 4 GiB nicht möglich. BWF `bext`, iXML und Marker bleiben noch nicht erhalten.
+- **Metadaten:** Titel, Autor, Album, Genre, Datum, Kommentar, Titelnummern und Cover werden übernommen. In WAV-Dateien über 4 GiB nicht möglich. Bei **WAV rein, WAV raus** bleiben auch die Broadcast-Chunks erhalten (nächster Absatz). Andere Ausgabeformate tragen sie nicht.
+- **Broadcast-WAV (BWF), iXML und Marker:** `bext` (Beschreibung, Urheber, Zeitreferenz, Coding History), `iXML` und Cue-Marker mit ihren Namen (`cue ` und `LIST/adtl`) werden unverändert in eine WAV-Ausgabe übernommen. Länge und Zeitlage ändern sich nicht, Zeitreferenz und Marker-Positionen bleiben deshalb gültig. Die Lautheitsfelder von `bext` (ab Version 2) beschreiben das Signal und werden mit den gemessenen Werten der Ausgabe überschrieben; ein `bext`-Chunk der Version 0 oder 1 bleibt, wie er ist. Ändert sich die Kanalzahl (`--mono` bei einer Stereodatei), passt die Spurliste in `iXML` nicht mehr und wird mit einem Hinweis weggelassen. `--no-metadata` lässt diese Chunks ebenfalls weg. Der Report-Block `broadcast` listet, was erhalten blieb.
 - **Lange Dateien:** Der Speicherbedarf ist nahezu konstant, eine 3-Stunden-Stereodatei braucht etwa 100 MB. Im Album-Modus bleiben bis zum Rendern je Datei rund 10 MB pro Stunde Audio im Speicher.
 - **Geschwindigkeit:** Auf einem aktuellen Rechner etwa 55× Echtzeit pro Datei mit allen Stufen (gemessen an einer 1-Stunden-Stereodatei). Sehr kurze Dateien mit nachträglicher Lautheitskorrektur sind langsamer. Mehrere Dateien laufen parallel.
 - **Nicht reparierbar:** Bereits übersteuerte (geclippte) Eingaben. Sie werden erkannt und gemeldet.
@@ -412,8 +463,7 @@ laut Schnittliste später ein, beginnt die Ausgabe mit entsprechend viel Stille.
 
 Zwei Quellen nennen ihren Vorlauf nicht: AAC ohne Container (`.aac`) und MP3
 ohne LAME-Kopf. Sie können um etwa 20–45 ms verspätet sein; das Programm gibt
-dann einen Hinweis aus. Zeitcodes aus Broadcast-WAV-Dateien (`bext`) werden
-nicht übernommen.
+dann einen Hinweis aus. Zeitcodes aus Broadcast-WAV-Dateien (`bext`) bleiben bei WAV-Ausgabe gültig (siehe oben); andere Ausgabeformate tragen sie nicht.
 
 Nach jedem Export in MP3, M4A, Opus oder FLAC dekodiert das Programm die fertige
 Datei und vergleicht sie an drei lauten Stellen mit dem Render. Weicht sie um

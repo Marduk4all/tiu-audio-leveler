@@ -26,6 +26,17 @@ pub struct LimiterReport {
     pub limited_fraction: f64,
 }
 
+/// KI-Rauschminderung (DeepFilterNet3).
+#[derive(Debug, Clone, Serialize)]
+pub struct AiDenoiseReport {
+    pub model: String,
+    pub max_reduction_db: f64,
+    /// Auf 48 kHz gewandelt (und zurück), weil das Modell nur 48 kHz kann.
+    pub resampled: bool,
+    /// Rechenzeit der KI-Stufe in Sekunden.
+    pub elapsed_s: f64,
+}
+
 /// Rauschreduktion: Profil und Wirkung.
 #[derive(Debug, Clone, Serialize)]
 pub struct DenoiseReport {
@@ -158,10 +169,17 @@ pub struct FileReport {
     /// Grenzfrequenz des Hochpasses (Hz), falls aktiv.
     pub highpass_hz: Option<f64>,
     pub denoise: Option<DenoiseReport>,
+    /// KI-Rauschminderung, wenn das Verfahren „ai“ gewählt ist.
+    pub ai_denoise: Option<AiDenoiseReport>,
     pub knock: Option<KnockReport>,
     pub leveler: Option<LevelerStats>,
     pub gate: Option<GateReport>,
     pub compressor: Option<CompressorReport>,
+    pub deesser: Option<DeesserReport>,
+    /// Messwert und Ziel der Normalisierung.
+    pub normalization: Option<NormalizationReport>,
+    /// Aus der WAV-Eingabe übernommene Broadcast-Chunks.
+    pub broadcast: Option<BroadcastReport>,
     /// Angewendeter Normalisierungs-Gain (inklusive Korrektur).
     pub normalization_gain_db: Option<f64>,
     /// Zusätzlicher Gain der Korrekturiteration, falls eine nötig war.
@@ -209,6 +227,39 @@ pub struct GateReport {
     pub attenuation_db: f64,
     /// Anteil der Zeit mit Absenkung (0–1).
     pub gated_fraction: f64,
+}
+
+/// Erhaltene Broadcast-Chunks einer WAV-Datei (BWF, iXML, Cue-Marker).
+#[derive(Debug, Clone, Serialize)]
+pub struct BroadcastReport {
+    /// z. B. `bext`, `iXML`, `cue`, `LIST/adtl`.
+    pub chunks: Vec<String>,
+    pub cue_points: u32,
+    /// Lautheitsfelder des `bext`-Chunks (Version 2) mit den Werten der Ausgabe überschrieben.
+    pub bext_loudness_updated: bool,
+}
+
+/// Messwert der Normalisierung: LUFS (`integrated`, `dialog`) oder dBFS (`rms`).
+#[derive(Debug, Clone, Serialize)]
+pub struct NormalizationReport {
+    /// `integrated`, `dialog` oder `rms` (Dialog fällt ohne erkannte Sprache auf
+    /// `integrated` zurück).
+    pub measure: String,
+    /// Messwert vor dem Normalisierungs-Gain.
+    pub before: Option<f64>,
+    /// Messwert der fertigen Ausgabe.
+    pub after: Option<f64>,
+    /// Ziel (bei Dual-Mono bereits um 3,01 LU gesenkt).
+    pub target: f64,
+}
+
+/// De-Esser.
+#[derive(Debug, Clone, Serialize)]
+pub struct DeesserReport {
+    pub frequency_hz: f64,
+    pub max_reduction_db: f64,
+    /// Anteil der Zeit mit ≥ 0,5 dB Absenkung (0–1).
+    pub active_fraction: f64,
 }
 
 /// Kompressor.

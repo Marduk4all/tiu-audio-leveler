@@ -239,7 +239,8 @@ mod tests {
             tiu_audio_leveler_io::SampleFormat::Int24,
             &tiu_audio_leveler_testkit::speechlike(48_000, 2, -38.0, 6.0, 7),
         );
-        let s = Settings::default();
+        let mut s = Settings::default();
+        s.denoise.engine = tiu_audio_leveler_pipeline::DenoiseEngine::Spectral;
         let p = compute(&wav, &s, &NoProgress, &CancelToken::new()).unwrap();
         assert!((p.duration - 6.0).abs() < 1e-6);
         assert_eq!(p.waves[0][0].len(), 3000);

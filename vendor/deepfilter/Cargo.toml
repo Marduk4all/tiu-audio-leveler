@@ -1,0 +1,23 @@
+[package]
+name = "deep_filter"
+version = "0.5.7-tiu"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Eingebundene, verkleinerte Fassung von libDF (DeepFilterNet3, nur ONNX-Inferenz mit tract)"
+
+[dependencies]
+rustfft = "^6.1.0"
+realfft = "^3.1.0"
+itertools = "0.12"
+num-complex = "^0.4"
+anyhow = "1.0"
+ndarray = "0.15"
+tract-core = "=0.21.4"
+tract-onnx = "=0.21.4"
+tract-pulse = "=0.21.4"
+tract-hir = "=0.21.4"
+flate2 = "1.0.24"
+tar = "0.4.38"
+rust-ini = "^0.21"
+log = "0.4"

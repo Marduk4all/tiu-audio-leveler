@@ -27,7 +27,7 @@ fn run(input: &Path, output: &Path, s: &Settings) -> FileReport {
 
 /// Nur die zu prüfende Stufe: kein Gain, kein Limiter, 32 bit float.
 fn isolated() -> Settings {
-    let mut s = Settings::default();
+    let mut s = spectral();
     s.highpass.enabled = false;
     s.leveler.enabled = false;
     s.compressor.enabled = false;
@@ -313,7 +313,7 @@ fn gate_scene(dir: &Path) -> GateScene {
 fn pause_floor_reaches_target_and_spares_speech() {
     let dir = temp_dir("p5-gate");
     let sc = gate_scene(&dir);
-    let mut on = Settings::default();
+    let mut on = spectral();
     on.knock.enabled = false;
     on.output.bit_depth = BitDepth::F32;
     on.gate.enabled = true;
@@ -374,4 +374,11 @@ fn pause_floor_reaches_target_and_spares_speech() {
         std::fs::read(dir.join("zero.wav")).unwrap(),
         std::fs::read(dir.join("off.wav")).unwrap()
     );
+}
+
+/// Die Testsignale sind künstlich; die KI würde sie als Rauschen entfernen.
+fn spectral() -> tiu_audio_leveler_pipeline::Settings {
+    let mut s = tiu_audio_leveler_pipeline::Settings::default();
+    s.denoise.engine = tiu_audio_leveler_pipeline::DenoiseEngine::Spectral;
+    s
 }

@@ -12,7 +12,9 @@
 //! [`ProgressSink`] und bricht über [`CancelToken`] ab. So kann eine spätere
 //! GUI dieselbe API nutzen.
 
+mod ai_stage;
 mod batch;
+mod control;
 mod denoise_stage;
 mod job;
 mod leveler_stage;
@@ -26,22 +28,23 @@ mod sync;
 
 pub use batch::run_batch;
 pub use job::{
-    AlbumOutcome, JobOptions, analyze_file, learn_profile, process_album, process_file,
-    resolve_output_spec,
+    AlbumOutcome, DryMix, JobOptions, analyze_file, learn_profile, measure_dry_mix, process_album,
+    process_file, resolve_output_spec,
 };
 pub use noise::{load_profile, save_profile};
 pub use params::{PARAM_GROUPS, PARAMS, ParamKind, ParamSpec, lookup, param, settings_table};
 pub use progress::{CancelToken, NoProgress, Pass, ProgressSink};
 pub use report::{
-    AlbumReport, CompressorReport, DenoiseReport, FileReport, GateReport, HumReport, InputInfo,
-    KnockReport, LimiterReport, OutputInfo, SyncPoint, SyncReport,
+    AiDenoiseReport, AlbumReport, BroadcastReport, CompressorReport, DeesserReport, DenoiseReport,
+    FileReport, GateReport, HumReport, InputInfo, KnockReport, LimiterReport, NormalizationReport,
+    OutputInfo, SyncPoint, SyncReport,
 };
 pub use settings::{
-    BITRATES, BitDepth, CompressorSettings, DenoiseSettings, DitherMode, FftSize, GainRuleSetting,
-    GateSettings, HighpassSettings, HumFrequency, HumHarmonics, HumSettings, KnockSettings,
-    LevelerSettings, LimiterSettings, LoudnessMode, LoudnessSettings, OutputFormat, OutputSettings,
-    PRESET_NAMES, PRESET_SCHEMA_VERSION, ProfileSettings, Settings, StatisticSetting,
-    preset_description,
+    BITRATES, BitDepth, CompressorSettings, DeesserSettings, DenoiseEngine, DenoiseSettings,
+    DitherMode, FftSize, GainRuleSetting, GateSettings, HighpassSettings, HumFrequency,
+    HumHarmonics, HumSettings, KnockSettings, LevelerSettings, LimiterSettings, LoudnessMeasure,
+    LoudnessMode, LoudnessSettings, OutputFormat, OutputSettings, PRESET_NAMES,
+    PRESET_SCHEMA_VERSION, ProfileSettings, Settings, StatisticSetting, preset_description,
 };
 pub use tiu_audio_leveler_analysis::{LevelerStats, LoudnessStats, NoiseProfile, ProfileSource};
 pub use tiu_audio_leveler_io::{Metadata, metadata_fields};

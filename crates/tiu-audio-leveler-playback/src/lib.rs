@@ -120,6 +120,8 @@ struct State {
     xfade: f32,
     /// Verstärkung je Quelle (linear), z. B. Original auf gleiche Lautheit.
     gain: [f32; 2],
+    /// Mischung Original (0) bis Bearbeitet (1); ersetzt dann die Quellenwahl.
+    mix: Option<f32>,
     /// Vorgelesene Frames ab `pos`.
     buf: VecDeque<Pair>,
     /// Zählt Sprünge; der Feeder verwirft Blöcke aus einer älteren Generation.
@@ -193,7 +195,13 @@ impl Shared {
             }
             let (s, g) = (st.source.idx(), st.gain);
             let mut f = [pair[s][0] * g[s], pair[s][1] * g[s]];
-            if st.xfade < 1.0 {
+            if let Some(w) = st.mix {
+                let (a, b) = (pair[0], pair[1]);
+                f = [
+                    a[0] * g[0] * (1.0 - w) + b[0] * g[1] * w,
+                    a[1] * g[0] * (1.0 - w) + b[1] * g[1] * w,
+                ];
+            } else if st.xfade < 1.0 {
                 let p = st.previous.idx();
                 let x = st.xfade;
                 f = [
@@ -508,6 +516,14 @@ impl Player {
         }
     }
 
+    /// Mischt Original und Bearbeitet (0 = nur Original, 1 = nur Bearbeitet), mit den
+    /// Verstärkungen aus `set_gain_db`. `None`: die gewählte Quelle abspielen.
+    pub fn set_mix(&mut self, mix: Option<f32>) {
+        if let Some(mut st) = self.shared.lock() {
+            st.mix = mix.map(|w| w.clamp(0.0, 1.0));
+        }
+    }
+
     /// Verstärkung je Quelle in dB (A, B).
     pub fn set_gain_db(&mut self, a: f64, b: f64) {
         if let Some(mut st) = self.shared.lock() {
@@ -664,6 +680,28 @@ mod tests {
         assert!((out[2 * 290 + 1] + 0.4).abs() < 1e-6, "B rechts");
         assert_eq!(p.source(), Source::B);
         assert!((p.position() - 0.45).abs() < 1e-9);
+    }
+
+    #[test]
+    fn mix_blends_original_and_processed_with_gain() {
+        let (mut p, mut f) = player();
+        feed(&p, &mut f);
+        start(&p);
+        p.shared.lock().unwrap().ramp = 1.0;
+        p.set_gain_db(20.0 * 2f64.log10(), 0.0); // Original ×2 (pegelkompensiert)
+        p.set_mix(Some(0.5));
+        let out = render(&p, 100);
+        assert!((out[2 * 50] - 0.3).abs() < 1e-6, "0,5·0,2 + 0,5·0,4");
+        assert!((out[2 * 50 + 1] + 0.1).abs() < 1e-6, "0,5·0,2 − 0,5·0,4");
+        p.set_mix(Some(1.0));
+        let out = render(&p, 10);
+        assert!((out[0] - 0.4).abs() < 1e-6, "ganz bearbeitet");
+        p.set_mix(Some(0.0));
+        let out = render(&p, 10);
+        assert!((out[0] - 0.2).abs() < 1e-6, "ganz Original mit Gain");
+        p.set_mix(None);
+        p.set_source(Source::A);
+        assert_eq!(p.source(), Source::A);
     }
 
     #[test]

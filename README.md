@@ -66,7 +66,7 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 | | |
 |---|---|
 | **Adaptive leveler** | Evens out speakers and phrases of different loudness. Gain changes happen in pauses, and pauses are not raised. The strength can be set up to 130 % (overcorrection) for large changes in microphone distance. |
-| **Noise reduction** | Spectral noise reduction with a noise profile found automatically in the quietest pauses of each file, or learned once from a room-tone recording. |
+| **Noise reduction** | Spectral noise reduction with a noise profile found automatically in the quietest pauses of each file, or learned once from a room-tone recording. Optionally AI noise reduction (DeepFilterNet3, built in, offline) that also removes keyboard and click noises. |
 | **Handling-noise removal** | Detects low-frequency knocks and microphone handling noise, lowers them, and keeps the leveler from boosting them. |
 | **Compressor** | Gently catches short loud moments such as laughter and exclamations. |
 | **Pause gate** (optional) | Lowers pauses to a target level for a tight, "radio" sound. |
@@ -81,7 +81,7 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 | **Metadata** | Title, artist, album, cover and more are copied to the output and can be edited. |
 | **Hum removal** | Detects 50/60 Hz mains hum and removes it with narrow filters. |
 
-**Processing chain:** hum removal → high-pass → noise reduction + handling-noise reduction → leveler (+ pause gate) → compressor → loudness normalization → true-peak limiter.
+**Processing chain:** hum removal → high-pass → noise reduction + handling-noise reduction → leveler (+ pause gate) → compressor → de-esser (optional) → loudness normalization → true-peak limiter.
 
 ### Loudness targets at a glance
 
@@ -225,4 +225,4 @@ More projects by the same author: [TIU Compressed PDF](https://marduk4all.github
 
 ## License
 
-Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. The programs include third-party components under their own licenses: [Symphonia](https://github.com/pdeljanov/Symphonia) (MPL 2.0) for reading audio formats, LAME (LGPL) for MP3, and fonts in the desktop app, see [licenses/](licenses/).
+Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. The programs include third-party components under their own licenses: [Symphonia](https://github.com/pdeljanov/Symphonia) (MPL 2.0) for reading audio formats, LAME (LGPL) for MP3, DeepFilterNet3 (MIT/Apache-2.0) for AI noise reduction, and fonts in the desktop app, see [licenses/](licenses/).

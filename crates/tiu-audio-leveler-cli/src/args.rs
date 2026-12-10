@@ -1,6 +1,6 @@
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
-use tiu_audio_leveler_pipeline::{BitDepth, GainRuleSetting, LoudnessMode};
+use tiu_audio_leveler_pipeline::{BitDepth, GainRuleSetting, LoudnessMeasure, LoudnessMode};
 
 #[derive(Parser)]
 #[command(
@@ -76,12 +76,25 @@ pub struct ProcessArgs {
     /// Ziel-Lautheit in LUFS (Default −16). Höher = lauter; Plattformen normalisieren meist auf −14 bis −16
     #[arg(long, allow_negative_numbers = true, value_name = "LUFS")]
     pub target_lufs: Option<f64>,
+    /// Was auf das Ziel gebracht wird: integrated (Default, Gesamtlautheit), dialog (nur Sprachabschnitte,
+    /// Musik und Pausen zählen nicht) oder rms (Effektivwert in dBFS, für ACX/Audible)
+    #[arg(long, value_enum)]
+    pub measure: Option<MeasureArg>,
+    /// Ziel bei --measure rms in dBFS (Default −20; ACX/Audible verlangt −23 bis −18)
+    #[arg(long, allow_negative_numbers = true, value_name = "DBFS")]
+    pub target_rms: Option<f64>,
+    /// Mono-Dateien so messen, als kämen sie aus zwei Lautsprechern (Ziel gilt für Stereo-Wiedergabe, −3 LU)
+    #[arg(long)]
+    pub dual_mono: bool,
     /// Lautheit pro Datei oder gemeinsamer Gain für alle Dateien (Album)
     #[arg(long, value_enum)]
     pub loudness_mode: Option<LoudnessModeArg>,
     /// Obergrenze für Spitzen in dBTP (Default −1). Höher entlastet den Limiter, riskiert aber Verzerrungen nach MP3/AAC
     #[arg(long, allow_negative_numbers = true, value_name = "DBTP")]
     pub ceiling_dbtp: Option<f64>,
+    /// Obergrenze automatisch nach Ausgabeformat: verlustfrei −1 dBTP, MP3/AAC/Opus ab 128 kbit/s −1,5, darunter −2
+    #[arg(long, conflicts_with = "ceiling_dbtp")]
+    pub ceiling_auto: bool,
     /// Ausgabeformat (Default wav). m4a braucht ein installiertes ffmpeg
     #[arg(long, value_enum)]
     pub format: Option<FormatArg>,
@@ -126,6 +139,13 @@ pub struct ProcessArgs {
     /// Keinen Kompressor
     #[arg(long, conflicts_with = "compression")]
     pub no_compression: bool,
+    /// De-Esser: dämpft Zischlaute (Default aus). Wert = größte Absenkung in dB (z. B. 6);
+    /// Frequenz und Schwelle über --set deesser.frequency_hz=… und deesser.threshold_db=…
+    #[arg(long, value_name = "DB")]
+    pub deesser: Option<f64>,
+    /// Keinen De-Esser
+    #[arg(long, conflicts_with = "deesser")]
+    pub no_deesser: bool,
     /// Pausen-Absenkung: Pegel der Sprechpausen in der fertigen Datei in dBFS, z. B. −60 (Default aus).
     /// Pausen werden fast still; an Pausengrenzen kann das Rauschen hörbar „atmen“
     #[arg(long, allow_negative_numbers = true, value_name = "DBFS")]
@@ -149,6 +169,16 @@ pub struct ProcessArgs {
     /// „blubbernde“ Artefakte und dumpfere Sprache
     #[arg(long, value_name = "DB")]
     pub reduction_db: Option<f64>,
+    /// KI-Rauschminderung (DeepFilterNet3), Standard: entfernt auch Tastatur, Klicks und
+    /// wechselndes Rauschen; ≈ 10× Echtzeit je Kern, nur für Sprache
+    #[arg(long, conflicts_with_all = ["no_denoise", "spectral"])]
+    pub ai: bool,
+    /// Spektrale Rauschreduktion mit Rauschprofil statt der KI (schneller)
+    #[arg(long, conflicts_with = "no_denoise")]
+    pub spectral: bool,
+    /// Stärkste Absenkung der KI in dB, 6–100 (Default 60, 100 = unbegrenzt); kleiner klingt natürlicher
+    #[arg(long, value_name = "DB", conflicts_with = "spectral")]
+    pub ai_reduction_db: Option<f64>,
     /// Gain-Regel der Rauschreduktion
     #[arg(long, value_enum)]
     pub gain_rule: Option<GainRuleArg>,
@@ -247,6 +277,26 @@ impl From<GainRuleArg> for GainRuleSetting {
         match g {
             GainRuleArg::WienerDd => GainRuleSetting::WienerDd,
             GainRuleArg::Subtract => GainRuleSetting::Subtract,
+        }
+    }
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub enum MeasureArg {
+    /// Gesamtlautheit (EBU R128)
+    Integrated,
+    /// Lautheit nur über Sprachabschnitte
+    Dialog,
+    /// Effektivwert in dBFS
+    Rms,
+}
+
+impl From<MeasureArg> for LoudnessMeasure {
+    fn from(m: MeasureArg) -> Self {
+        match m {
+            MeasureArg::Integrated => LoudnessMeasure::Integrated,
+            MeasureArg::Dialog => LoudnessMeasure::Dialog,
+            MeasureArg::Rms => LoudnessMeasure::Rms,
         }
     }
 }
