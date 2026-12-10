@@ -12,7 +12,7 @@ Hum removal → high-pass → noise reduction + handling-noise reduction → lev
 - **Hum removal:** Detects mains hum (50 or 60 Hz and harmonics) and removes it with narrow notch filters. Without detected hum nothing is changed.
 - **High-pass:** Removes rumble and footstep noise below about 70 Hz.
 - **Noise reduction:** The noise profile is taken automatically from the quietest pauses of each file and subtracted spectrally.
-- **AI noise reduction (optional, `--ai`):** DeepFilterNet3 runs in place of the spectral reduction and also removes short noises (keyboard, clicks) and changing noise. About 10× real time per core, speech only, and the result can differ in the last bits between processors. See "AI noise reduction" below.
+- **AI noise reduction (default, `--spectral` switches to the spectral one):** DeepFilterNet3 runs in place of the spectral reduction and also removes short noises (keyboard, clicks) and changing noise. About 10× real time per core, speech only, and the result can differ in the last bits between processors. See "AI noise reduction" below.
 - **Handling-noise reduction:** Detects handling noise and knocks (low-frequency disturbances without speech content) and reduces the lows there. The leveler does not boost them.
 - **Leveler:** Evens out speakers and phrases of different loudness. Gain changes happen in the pauses, and pauses are not raised.
 - **Pause gate** (optional, off by default): Lowers speech pauses to a target level.
@@ -145,8 +145,9 @@ Inputs can be individual audio files and folders (formats: section 9). With `-r`
 | `--no-metadata` | don't copy metadata from the input |
 | `--hum auto\|50\|60`, `--no-hum` | hum removal: only when detected (default), always at 50/60 Hz, or off |
 | `--reduction-db <dB>` | maximum noise reduction (default 12) |
-| `--ai` | AI noise reduction (DeepFilterNet3) instead of the spectral one |
-| `--ai-reduction-db <dB>` | strongest AI reduction, 6–100 (default 100 = unlimited); lower sounds more natural |
+| `--ai` | AI noise reduction (DeepFilterNet3); this is the default |
+| `--spectral` | spectral noise reduction instead of the AI (faster) |
+| `--ai-reduction-db <dB>` | strongest AI reduction, 6–100 (default 60; 100 = unlimited); lower sounds more natural |
 | `--leveler-strength <0–130>` | leveler strength in percent (default 130; above 100 overcorrects) |
 | `--highpass <Hz>` | high-pass frequency (default 70) |
 | `--knock-reduction <dB>` | reduction of the lows in knocks (default 15; 0 = detect only) |
@@ -309,8 +310,8 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 | `highpass.enabled` | `true` | | high-pass on/off |
 | `highpass.frequency_hz` | 70 | 20–200 | cutoff frequency (Hz) |
 | `denoise.enabled` | `true` | | noise reduction on/off (without it, no handling-noise reduction either) |
-| `denoise.engine` | `spectral` | `spectral`, `ai` | method: spectral (fast, noise profile) or AI (DeepFilterNet3) |
-| `denoise.ai_reduction_db` | 100 | 6–100 | AI only: strongest reduction (100 = unlimited) |
+| `denoise.engine` | `ai` | `spectral`, `ai` | method: spectral (fast, noise profile) or AI (DeepFilterNet3) |
+| `denoise.ai_reduction_db` | 60 | 6–100 | AI only: strongest reduction (100 = unlimited) |
 | `denoise.gain_rule` | `wiener-dd` | `wiener-dd`, `subtract` | gain rule; `wiener-dd` produces less "musical noise" |
 | `denoise.reduction_db` | 12 | 0–40 | maximum reduction (dB) |
 | `denoise.oversubtraction` | 1.3 | 0.5–4 | overestimation of the noise |
@@ -371,13 +372,13 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 
 ## 5a. AI noise reduction
 
-`--ai` (or `denoise.engine = "ai"`) replaces the spectral noise reduction with the neural network DeepFilterNet3 (MIT/Apache-2.0, built in, works offline).
+`--ai` (the default; or `denoise.engine = "ai"`) replaces the spectral noise reduction with the neural network DeepFilterNet3 (MIT/Apache-2.0, built in, works offline).
 
 - **Good at:** short noises such as keyboard, clicks or mouse, and noise that changes over time. In the 0.5 trials with synthetic test noise it gained up to about 11 dB (SI-SDR) over the spectral method for keyboard clicks and only about 1 dB for steady noise.
 - **Not good at:** other voices (the network treats speech as wanted signal), music, and very strong noise (voices can sound "underwater").
 - **Speed:** about 10× real time per core. A one-hour file takes about six minutes. Progress shows as "AI noise reduction".
 - **How:** the audio is converted to 48 kHz (the only rate the network supports), cleaned, converted back and passed on to the other stages at its original rate with exactly the same length. This needs temporary disk space of about 4 bytes per sample (a one-hour stereo file at 48 kHz: about 1.4 GB). With `--ai` the spectral noise reduction and its noise profile are skipped; hum filter and high-pass run afterwards.
-- **Strength:** `--ai-reduction-db 15` limits the reduction and keeps some room sound.
+- **Strength:** `--ai-reduction-db 15` (default 60) limits the reduction and keeps some room sound.
 - **Reproducibility:** on one computer the result is identical every time; between different processors or operating systems the last bits can differ.
 - The JSON report has an `ai_denoise` block (model, strength, resampling, time).
 

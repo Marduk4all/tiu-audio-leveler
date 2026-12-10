@@ -49,7 +49,8 @@ fn normalizes_to_target_and_respects_true_peak() {
     for (target, preset) in [(-16.0, "podcast-stereo"), (-23.0, "ebu-r128")] {
         let input = speech_file(&dir, "in.wav", 48_000, 2, -30.0, SampleFormat::Int24);
         let output = dir.join(format!("out_{preset}.wav"));
-        let settings = Settings::preset(preset).unwrap();
+        let mut settings = Settings::preset(preset).unwrap();
+        settings.denoise.engine = tiu_audio_leveler_pipeline::DenoiseEngine::Spectral;
         let r = process(&input, &output, &settings);
 
         let out = r.loudness_out.unwrap();
@@ -74,7 +75,7 @@ fn normalizes_to_target_and_respects_true_peak() {
 fn deterministic_byte_identical_output() {
     let dir = temp_dir("determinism");
     let input = speech_file(&dir, "in.wav", 44_100, 2, -25.0, SampleFormat::Int16);
-    let s = Settings::default();
+    let s = spectral();
     process(&input, &dir.join("a.wav"), &s);
     process(&input, &dir.join("b.wav"), &s);
     let a = std::fs::read(dir.join("a.wav")).unwrap();
@@ -97,7 +98,7 @@ fn all_formats_keep_length_and_format() {
                 let s = speechlike(rate, ch, -28.0, 3.0, 1);
                 write_wav(&input, rate, format, &s);
                 let output = dir.join("out.wav");
-                let r = process(&input, &output, &Settings::default());
+                let r = process(&input, &output, &spectral());
                 let (spec, data) = read_wav(&output);
                 assert_eq!(data[0].len(), s[0].len(), "{format:?} {ch} {rate}");
                 assert_eq!(spec.sample_rate, rate);
@@ -117,7 +118,7 @@ fn all_formats_keep_length_and_format() {
 #[test]
 fn passthrough_is_bit_exact() {
     let dir = temp_dir("passthrough");
-    let mut s = Settings::default();
+    let mut s = spectral();
     s.denoise.enabled = false;
     s.leveler.enabled = false;
     s.highpass.enabled = false;
@@ -141,7 +142,7 @@ fn passthrough_is_bit_exact() {
 fn limiter_alone_does_not_touch_quiet_audio() {
     // Limiter an, aber Signal weit unter dem Ceiling: nach Latenzausgleich identisch.
     let dir = temp_dir("limiter-quiet");
-    let mut s = Settings::default();
+    let mut s = spectral();
     s.denoise.enabled = false;
     s.leveler.enabled = false;
     s.highpass.enabled = false;
@@ -166,7 +167,7 @@ fn cancel_leaves_no_files() {
     let err = process_file(
         &input,
         &output,
-        &Settings::default(),
+        &spectral(),
         &JobOptions::default(),
         0,
         &NoProgress,
@@ -188,7 +189,7 @@ fn silent_input_is_reported_not_amplified() {
         SampleFormat::Int16,
         &vec![vec![0.0; 48_000 * 2]; 2],
     );
-    let r = process(&input, &dir.join("out.wav"), &Settings::default());
+    let r = process(&input, &dir.join("out.wav"), &spectral());
     assert_eq!(r.normalization_gain_db, Some(0.0));
     assert!(r.warnings.iter().any(|w| w.contains("stumm")));
 }
@@ -200,7 +201,14 @@ fn clipped_input_is_detected() {
     let clipped: Planar = vec![s[0].iter().map(|x| x.clamp(-1.0, 1.0)).collect()];
     let input = dir.join("in.wav");
     write_wav(&input, 48_000, SampleFormat::Int16, &clipped);
-    let r = process(&input, &dir.join("out.wav"), &Settings::default());
+    let r = process(&input, &dir.join("out.wav"), &spectral());
     assert!(r.input_clip_runs > 0);
     assert!(r.warnings.iter().any(|w| w.contains("übersteuert")));
+}
+
+/// Die Testsignale sind künstlich; die KI würde sie als Rauschen entfernen.
+fn spectral() -> tiu_audio_leveler_pipeline::Settings {
+    let mut s = tiu_audio_leveler_pipeline::Settings::default();
+    s.denoise.engine = tiu_audio_leveler_pipeline::DenoiseEngine::Spectral;
+    s
 }

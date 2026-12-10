@@ -233,6 +233,10 @@ fn cmd_process(a: ProcessArgs, quiet: bool) -> Result<u8> {
         settings.denoise.enabled = true;
         settings.denoise.engine = DenoiseEngine::Ai;
     }
+    if a.spectral {
+        settings.denoise.enabled = true;
+        settings.denoise.engine = DenoiseEngine::Spectral;
+    }
     if let Some(r) = a.ai_reduction_db {
         settings.denoise.ai_reduction_db = r;
     }

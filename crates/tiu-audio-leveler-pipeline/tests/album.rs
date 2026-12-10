@@ -37,7 +37,7 @@ fn inputs(dir: &std::path::Path, broken: bool) -> Vec<(PathBuf, PathBuf)> {
 }
 
 fn album_settings() -> Settings {
-    let mut s = Settings::default();
+    let mut s = spectral();
     s.loudness.mode = LoudnessMode::Album;
     s
 }
@@ -121,4 +121,11 @@ fn album_ignores_broken_file() {
         .collect();
     assert!(g.iter().all(|&x| x == g[0]), "{g:?}");
     assert!(!items[1].1.exists(), "keine Ausgabe für die kaputte Datei");
+}
+
+/// Die Testsignale sind künstlich; die KI würde sie als Rauschen entfernen.
+fn spectral() -> tiu_audio_leveler_pipeline::Settings {
+    let mut s = tiu_audio_leveler_pipeline::Settings::default();
+    s.denoise.engine = tiu_audio_leveler_pipeline::DenoiseEngine::Spectral;
+    s
 }

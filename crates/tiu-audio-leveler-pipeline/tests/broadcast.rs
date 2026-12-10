@@ -97,12 +97,7 @@ fn chunks_are_kept_and_bext_loudness_is_updated() {
     let dir = temp_dir("a6-keep");
     let input = broadcast_wav(&dir, "in.wav", 1);
     let output = dir.join("out.wav");
-    let r = run(
-        &input,
-        &output,
-        &Settings::default(),
-        &JobOptions::default(),
-    );
+    let r = run(&input, &output, &spectral(), &JobOptions::default());
     assert_preserved(&output);
     let rep = r.broadcast.expect("Bericht");
     assert_eq!(rep.chunks, ["bext", "iXML", "cue", "LIST/adtl"]);
@@ -133,7 +128,7 @@ fn chunks_survive_tags_and_are_dropped_on_request_or_other_formats() {
     let mut opts = JobOptions::default();
     opts.metadata.set("title", "Folge 7").unwrap();
     let out = dir.join("tagged.wav");
-    run(&input, &out, &Settings::default(), &opts);
+    run(&input, &out, &spectral(), &opts);
     assert_preserved(&out);
 
     // --no-metadata: nichts wird übernommen.
@@ -141,7 +136,7 @@ fn chunks_survive_tags_and_are_dropped_on_request_or_other_formats() {
     let r = run(
         &input,
         &out,
-        &Settings::default(),
+        &spectral(),
         &JobOptions {
             drop_input_metadata: true,
             ..JobOptions::default()
@@ -151,7 +146,7 @@ fn chunks_survive_tags_and_are_dropped_on_request_or_other_formats() {
     assert!(r.broadcast.is_none());
 
     // FLAC kennt diese Chunks nicht.
-    let mut s = Settings::default();
+    let mut s = spectral();
     s.output.format = OutputFormat::Flac;
     let r = run(&input, &dir.join("o.flac"), &s, &JobOptions::default());
     assert!(r.broadcast.is_none());
@@ -161,7 +156,7 @@ fn chunks_survive_tags_and_are_dropped_on_request_or_other_formats() {
 fn ixml_is_dropped_when_the_channel_count_changes() {
     let dir = temp_dir("a6-mono");
     let input = broadcast_wav(&dir, "st.wav", 2);
-    let mut s = Settings::default();
+    let mut s = spectral();
     s.output.mono = true;
     let out = dir.join("mono.wav");
     let r = run(&input, &out, &s, &JobOptions::default());
@@ -185,7 +180,14 @@ fn input_without_chunks_is_unchanged() {
         &speechlike(RATE, 1, -24.0, 4.0, 1),
     );
     let out = dir.join("out.wav");
-    let r = run(&input, &out, &Settings::default(), &JobOptions::default());
+    let r = run(&input, &out, &spectral(), &JobOptions::default());
     assert!(r.broadcast.is_none());
     assert!(BroadcastChunks::read(&out).is_empty());
+}
+
+/// Die Testsignale sind künstlich; die KI würde sie als Rauschen entfernen.
+fn spectral() -> tiu_audio_leveler_pipeline::Settings {
+    let mut s = tiu_audio_leveler_pipeline::Settings::default();
+    s.denoise.engine = tiu_audio_leveler_pipeline::DenoiseEngine::Spectral;
+    s
 }

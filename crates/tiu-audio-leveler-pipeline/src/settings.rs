@@ -318,8 +318,8 @@ impl Default for DenoiseSettings {
     fn default() -> Self {
         DenoiseSettings {
             enabled: true,
-            engine: DenoiseEngine::Spectral,
-            ai_reduction_db: 100.0,
+            engine: DenoiseEngine::Ai,
+            ai_reduction_db: 60.0,
             gain_rule: GainRuleSetting::WienerDd,
             reduction_db: 12.0,
             oversubtraction: 1.3,

@@ -36,7 +36,7 @@ fn flac_and_mp3_output_hit_the_target_and_leave_no_leftovers() {
         &tiu_audio_leveler_testkit::speechlike(48_000, 2, -26.0, 12.0, 5),
     );
     for (format, channels, mono) in [(OutputFormat::Flac, 2, false), (OutputFormat::Mp3, 1, true)] {
-        let mut s = Settings::default();
+        let mut s = spectral();
         s.output.format = format;
         s.output.mono = mono;
         let output = d.join(format!("out.{}", format.extension()));
@@ -52,7 +52,7 @@ fn flac_and_mp3_output_hit_the_target_and_leave_no_leftovers() {
             src.warnings()
         );
         // Die Ausgabe ist selbst wieder eine gültige Eingabe.
-        let again = run(&output, &d.join("again.wav"), &Settings::default());
+        let again = run(&output, &d.join("again.wav"), &spectral());
         assert_eq!(again.input.frames, report.input.frames);
     }
     let leftovers: Vec<_> = std::fs::read_dir(&d)
@@ -126,7 +126,7 @@ fn every_output_format_stays_in_sync_with_the_input() {
             OutputFormat::M4a,
             OutputFormat::Opus,
         ] {
-            let mut s = Settings::default();
+            let mut s = spectral();
             s.output.format = format;
             if s.output.check_available().is_err() {
                 continue;
@@ -160,4 +160,11 @@ fn every_output_format_stays_in_sync_with_the_input() {
         }
     }
     std::fs::remove_dir_all(d).unwrap();
+}
+
+/// Die Testsignale sind künstlich; die KI würde sie als Rauschen entfernen.
+fn spectral() -> tiu_audio_leveler_pipeline::Settings {
+    let mut s = tiu_audio_leveler_pipeline::Settings::default();
+    s.denoise.engine = tiu_audio_leveler_pipeline::DenoiseEngine::Spectral;
+    s
 }

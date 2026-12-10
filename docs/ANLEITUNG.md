@@ -12,7 +12,7 @@ Brummfilter → Hochpass → Rauschreduktion + Knackser-Absenkung → Leveler (+
 - **Brummfilter:** Erkennt Netzbrummen (50 oder 60 Hz samt Harmonischen) und entfernt es mit schmalen Kerbfiltern. Ohne erkanntes Brummen bleibt das Signal unverändert.
 - **Hochpass:** Entfernt Rumpeln und Trittschall unter etwa 70 Hz.
 - **Rauschreduktion:** Das Rauschprofil wird automatisch aus den ruhigsten Sprechpausen jeder Datei bestimmt und spektral abgezogen.
-- **KI-Rauschminderung (optional, `--ai`):** DeepFilterNet3 arbeitet statt der spektralen Rauschreduktion und entfernt auch kurze Störgeräusche (Tastatur, Klicks) und wechselndes Rauschen. Etwa 10-fache Echtzeit je Kern, nur für Sprache, das Ergebnis kann sich zwischen Prozessoren in den letzten Bits unterscheiden. Siehe „KI-Rauschminderung“ unten.
+- **KI-Rauschminderung (Standard, `--spectral` schaltet auf die spektrale um):** DeepFilterNet3 arbeitet statt der spektralen Rauschreduktion und entfernt auch kurze Störgeräusche (Tastatur, Klicks) und wechselndes Rauschen. Etwa 10-fache Echtzeit je Kern, nur für Sprache, das Ergebnis kann sich zwischen Prozessoren in den letzten Bits unterscheiden. Siehe „KI-Rauschminderung“ unten.
 - **Knackser-Absenkung:** Erkennt Griffgeräusche und Knackser (tieffrequente Störungen ohne Sprachanteil) und senkt dort die Tiefen ab. Der Leveler hebt sie nicht an.
 - **Leveler:** Gleicht unterschiedlich laute Sprecher und Phrasen an. Die Gain-Wechsel liegen in den Pausen, Pausen werden nicht angehoben.
 - **Pausen-Absenkung** (optional, Default aus): Senkt Sprechpausen auf einen Zielpegel ab.
@@ -142,8 +142,9 @@ Eingaben können einzelne Audiodateien und Ordner sein (Formate: Abschnitt 9). M
 | `--no-metadata` | Metadaten der Eingabe nicht übernehmen |
 | `--hum auto\|50\|60`, `--no-hum` | Brummfilter: nur bei erkanntem Brummen (Default), immer auf 50/60 Hz oder aus |
 | `--reduction-db <dB>` | maximale Rauschabsenkung (Default 12) |
-| `--ai` | KI-Rauschminderung (DeepFilterNet3) statt der spektralen |
-| `--ai-reduction-db <dB>` | stärkste Absenkung der KI, 6–100 (Default 100 = unbegrenzt); kleiner klingt natürlicher |
+| `--ai` | KI-Rauschminderung (DeepFilterNet3); ist der Standard |
+| `--spectral` | spektrale Rauschreduktion statt der KI (schneller) |
+| `--ai-reduction-db <dB>` | stärkste Absenkung der KI, 6–100 (Default 60; 100 = unbegrenzt); kleiner klingt natürlicher |
 | `--leveler-strength <0–130>` | Stärke des Levelers in Prozent (Default 130, über 100 überkorrigiert) |
 | `--highpass <Hz>` | Hochpass-Frequenz (Default 70) |
 | `--knock-reduction <dB>` | Absenkung der Tiefen in Knacksern (Default 15; 0 = nur erkennen) |
@@ -302,8 +303,8 @@ tiu-audio-leveler process a.wav -o fertig/ --set denoise.reduction_db=15 --set l
 | `highpass.enabled` | `true` | | Hochpass an/aus |
 | `highpass.frequency_hz` | 70 | 20–200 | Grenzfrequenz (Hz) |
 | `denoise.enabled` | `true` | | Rauschreduktion an/aus (ohne sie auch keine Knackser-Absenkung) |
-| `denoise.engine` | `spectral` | `spectral`, `ai` | Verfahren: spektral (schnell, mit Rauschprofil) oder KI (DeepFilterNet3) |
-| `denoise.ai_reduction_db` | 100 | 6–100 | nur KI: stärkste Absenkung (100 = unbegrenzt) |
+| `denoise.engine` | `ai` | `spectral`, `ai` | Verfahren: spektral (schnell, mit Rauschprofil) oder KI (DeepFilterNet3) |
+| `denoise.ai_reduction_db` | 60 | 6–100 | nur KI: stärkste Absenkung (100 = unbegrenzt) |
 | `denoise.gain_rule` | `wiener-dd` | `wiener-dd`, `subtract` | Gain-Regel; `wiener-dd` erzeugt weniger „Musical Noise“ |
 | `denoise.reduction_db` | 12 | 0–40 | maximale Absenkung (dB) |
 | `denoise.oversubtraction` | 1,3 | 0,5–4 | Überschätzung des Rauschens |
@@ -364,13 +365,13 @@ tiu-audio-leveler process a.wav -o fertig/ --set denoise.reduction_db=15 --set l
 
 ## 5a. KI-Rauschminderung
 
-`--ai` (oder `denoise.engine = "ai"`) ersetzt die spektrale Rauschreduktion durch das neuronale Netz DeepFilterNet3 (MIT/Apache-2.0, fest eingebaut, arbeitet offline).
+`--ai` (der Standard; oder `denoise.engine = "ai"`) ersetzt die spektrale Rauschreduktion durch das neuronale Netz DeepFilterNet3 (MIT/Apache-2.0, fest eingebaut, arbeitet offline).
 
 - **Gut bei:** kurzen Störgeräuschen wie Tastatur, Klicks oder Maus und bei Rauschen, das sich ändert. In den Versuchen zu 0.5 mit künstlichem Störschall brachte es bei Tastaturklicks bis zu etwa 11 dB (SI-SDR) mehr als das spektrale Verfahren, bei gleichmäßigem Rauschen nur etwa 1 dB.
 - **Nicht gut bei:** fremden Stimmen (das Netz hält Sprache für Nutzsignal), Musik und sehr starkem Rauschen (Stimmen können „unter Wasser“ klingen).
 - **Tempo:** etwa 10-fache Echtzeit je Kern. Eine Stunde Material braucht etwa sechs Minuten. Der Fortschritt heißt „KI-Entrauschen“.
 - **Ablauf:** Das Audio wird auf 48 kHz gewandelt (nur das kann das Netz), gereinigt, zurückgewandelt und mit der ursprünglichen Rate und exakt gleicher Länge an die übrigen Stufen gegeben. Dafür wird temporärer Plattenplatz von etwa 4 Byte je Sample gebraucht (eine Stunde Stereo bei 48 kHz: etwa 1,4 GB). Mit `--ai` entfallen die spektrale Rauschreduktion und ihr Rauschprofil; Brummfilter und Hochpass laufen danach.
-- **Stärke:** `--ai-reduction-db 15` begrenzt die Absenkung und lässt etwas Raumklang stehen.
+- **Stärke:** `--ai-reduction-db 15` (Standard 60) begrenzt die Absenkung und lässt etwas Raumklang stehen.
 - **Reproduzierbarkeit:** Auf einem Rechner ist das Ergebnis jedes Mal gleich; zwischen verschiedenen Prozessoren oder Betriebssystemen können die letzten Bits abweichen.
 - Der JSON-Report enthält einen Block `ai_denoise` (Modell, Stärke, Umrechnung, Zeit).
 
