@@ -147,3 +147,32 @@ fn hum_is_detected_before_the_ai_and_reported() {
     let hum = r.hum.expect("Brummen im Bericht");
     assert_eq!(hum.base_hz, 50);
 }
+
+#[test]
+fn ai_mode_is_settable_and_full_mode_keeps_more_in_pauses() {
+    use tiu_audio_leveler_pipeline::AiMode;
+    let mut s = only_ai();
+    s.set_value("denoise.ai_mode", "gain-only".into()).unwrap();
+    assert_eq!(s.denoise.ai_mode, AiMode::GainOnly);
+    assert!(s.set_value("denoise.ai_mode", "nope".into()).is_err());
+
+    // Nur Rauschen: „auto“ setzt die Maske auf null, „full“ nie.
+    let dir = temp_dir("b2-mode");
+    let noise = white_noise(48_000, 1, -45.0, 6.0, 5);
+    let input = dir.join("in.wav");
+    write_wav(&input, 48_000, SampleFormat::Float32, &noise);
+    let level = |mode: AiMode| {
+        let mut s = only_ai();
+        s.denoise.ai_mode = mode;
+        let out = dir.join(format!("out-{mode:?}.wav"));
+        let _ = run(&input, &out, &s);
+        let y = read_wav(&out).1.remove(0);
+        rms_db(&y)
+    };
+    let auto = level(AiMode::Auto);
+    let full = level(AiMode::Full);
+    assert!(
+        full > auto + 3.0,
+        "full {full:.1} dB sollte deutlich mehr Rauschen lassen als auto {auto:.1} dB"
+    );
+}

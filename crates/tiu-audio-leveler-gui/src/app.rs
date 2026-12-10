@@ -15,6 +15,7 @@ use tiu_audio_leveler_cli::summary::{FileOutcome, JsonMeta, Status, annotate_pre
 use tiu_audio_leveler_pipeline::{
     CancelToken, DryMix, LoudnessMode, Metadata, PARAM_GROUPS, PARAMS, PRESET_NAMES, ParamKind,
     ParamSpec, Pass, ProgressSink, Settings, lookup, measure_dry_mix, param, settings_table,
+    subgroup,
 };
 use tiu_audio_leveler_playback::{Clip, Player, Source};
 
@@ -827,6 +828,49 @@ impl App {
         let l = self.lang;
         let table = settings_table(&self.settings);
         let mut changes: Vec<(&'static str, toml::Value)> = Vec::new();
+        let ai = self.settings.denoise.engine == tiu_audio_leveler_pipeline::DenoiseEngine::Ai;
+        // Ein Raster mit den wichtigen oder den Feineinstellungen der übergebenen Parameter.
+        let grid = |ui: &mut egui::Ui,
+                    id: &str,
+                    params: &[&ParamSpec],
+                    primary: bool,
+                    changes: &mut Vec<(&'static str, toml::Value)>| {
+            egui::Grid::new(id)
+                .num_columns(2)
+                .spacing([12.0, 4.0])
+                .show(ui, |ui| {
+                    for p in params.iter().filter(|p| p.primary == primary) {
+                        if let Some(v) = lookup(&table, p.key) {
+                            let (label, help) = l.param(p);
+                            let name = ui.label(label).on_hover_text(help);
+                            if let Some(nv) = param_widget(ui, l, p, v, name.id) {
+                                changes.push((p.key, nv));
+                            }
+                            ui.end_row();
+                        }
+                    }
+                });
+        };
+        // Wichtige Einstellungen, darunter einklappbar die Feineinstellungen.
+        // `enabled = false` graut nur die Felder aus; die Kopfzeilen bleiben bedienbar.
+        let block = |ui: &mut egui::Ui,
+                     id: &str,
+                     params: &[&ParamSpec],
+                     enabled: bool,
+                     changes: &mut Vec<(&'static str, toml::Value)>| {
+            ui.add_enabled_ui(enabled, |ui| {
+                grid(ui, &format!("{id}-p"), params, true, changes)
+            });
+            if params.iter().any(|p| !p.primary) {
+                egui::CollapsingHeader::new(l.t("Feineinstellungen", "Fine tuning"))
+                    .id_salt(format!("{id}-fein"))
+                    .show(ui, |ui| {
+                        ui.add_enabled_ui(enabled, |ui| {
+                            grid(ui, &format!("{id}-f"), params, false, changes)
+                        });
+                    });
+            }
+        };
         for group in PARAM_GROUPS {
             let params: Vec<&ParamSpec> = PARAMS.iter().filter(|p| p.group == group).collect();
             let is_open = self.open_group == Some(group);
@@ -834,30 +878,38 @@ impl App {
                 .id_salt(group)
                 .open(Some(is_open))
                 .show(ui, |ui| {
-                    let grid =
-                        |ui: &mut egui::Ui, id: &str, primary: bool, changes: &mut Vec<_>| {
-                            egui::Grid::new(id)
-                                .num_columns(2)
-                                .spacing([12.0, 4.0])
-                                .show(ui, |ui| {
-                                    for p in params.iter().filter(|p| p.primary == primary) {
-                                        if let Some(v) = lookup(&table, p.key) {
-                                            let (label, help) = l.param(p);
-                                            let name = ui.label(label).on_hover_text(help);
-                                            if let Some(nv) = param_widget(ui, l, p, v, name.id) {
-                                                changes.push((p.key, nv));
-                                            }
-                                            ui.end_row();
-                                        }
-                                    }
-                                });
+                    // Gemeinsame Einstellungen (bei der Rauschreduktion: an/aus und Verfahren).
+                    let common: Vec<&ParamSpec> = params
+                        .iter()
+                        .copied()
+                        .filter(|p| subgroup(p.key).is_none())
+                        .collect();
+                    block(ui, &format!("{group}-c"), &common, true, &mut changes);
+                    // Untergruppen (Rauschreduktion: KI und spektral). Die des nicht
+                    // gewählten Verfahrens ist sichtbar, aber ausgegraut; umgeschaltet wird
+                    // mit „Verfahren“.
+                    for (sub, de, en) in [("ai", "KI", "AI"), ("spectral", "Spektral", "Spectral")]
+                    {
+                        let subs: Vec<&ParamSpec> = params
+                            .iter()
+                            .copied()
+                            .filter(|p| subgroup(p.key) == Some(sub))
+                            .collect();
+                        if subs.is_empty() {
+                            continue;
+                        }
+                        let active = (sub == "ai") == ai;
+                        let name = l.t(de, en);
+                        let title = if active {
+                            name.to_string()
+                        } else {
+                            format!("{name} ({})", l.t("nicht aktiv", "not active"))
                         };
-                    grid(ui, &format!("{group}-p"), true, &mut changes);
-                    if params.iter().any(|p| !p.primary) {
-                        egui::CollapsingHeader::new(l.t("Feineinstellungen", "Fine tuning"))
-                            .id_salt(format!("{group}-fein"))
+                        egui::CollapsingHeader::new(title)
+                            .id_salt(format!("{group}-{sub}"))
+                            .default_open(true)
                             .show(ui, |ui| {
-                                grid(ui, &format!("{group}-f"), false, &mut changes)
+                                block(ui, &format!("{group}-{sub}"), &subs, active, &mut changes);
                             });
                     }
                 });

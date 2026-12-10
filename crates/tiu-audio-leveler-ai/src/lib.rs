@@ -16,6 +16,38 @@ pub const MODEL_RATE: u32 = 48_000;
 /// Obergrenze der Absenkung; ab hier gilt „unbegrenzt“.
 pub const MAX_REDUCTION_DB: f32 = 100.0;
 
+/// Wie das Modell zwischen seinen Verarbeitungsarten umschaltet.
+///
+/// DeepFilterNet schätzt je Frame den lokalen Signal-Rausch-Abstand und wählt
+/// danach: Maske auf null (nur Rauschen), Stufe 1 + 2 (normal), nur Stufe 1
+/// (wenig Rauschen) oder gar nichts (sauber). Häufiges Umschalten mitten im Wort
+/// kann abgehackt klingen; die festen Modi unterbinden es.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AiMode {
+    /// Das Modell entscheidet je Frame (Voreinstellung des Modells).
+    #[default]
+    Auto,
+    /// Wie `Auto`, lässt aber nie „sauber, nichts tun“ zu und schaltet nicht
+    /// auf Stufe 1 allein; Pausen werden weiter auf null gesetzt.
+    Smooth,
+    /// Immer Stufe 1 + 2, auch in Pausen (keine Nullmaske).
+    Full,
+    /// Immer nur Stufe 1 (Gain je Frequenzband, ohne Deep Filtering).
+    GainOnly,
+}
+
+impl AiMode {
+    /// Schwellen (`min_db`, `max_db_erb`, `max_db_df`) in dB lokalem SNR.
+    fn thresholds(self) -> Option<(f32, f32, f32)> {
+        match self {
+            AiMode::Auto => None,
+            AiMode::Smooth => Some((-10.0, 60.0, 60.0)),
+            AiMode::Full => Some((-100.0, 100.0, 100.0)),
+            AiMode::GainOnly => Some((-100.0, 100.0, -100.0)),
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum AiError {
     #[error("KI-Modell konnte nicht geladen werden: {0}")]
@@ -39,10 +71,13 @@ pub struct AiDenoiser {
 
 impl AiDenoiser {
     /// `max_reduction_db`: stärkste erlaubte Absenkung (kleiner = natürlicher).
-    pub fn new(channels: usize, max_reduction_db: f32) -> Result<Self, AiError> {
+    pub fn new(channels: usize, max_reduction_db: f32, mode: AiMode) -> Result<Self, AiError> {
         let mut rp = RuntimeParams::default_with_ch(channels);
         if max_reduction_db < MAX_REDUCTION_DB {
             rp = rp.with_atten_lim(max_reduction_db);
+        }
+        if let Some((min, erb, df)) = mode.thresholds() {
+            rp = rp.with_thresholds(min, erb, df);
         }
         let params = DfParams::default();
         let model = DfTract::new(params, &rp).map_err(|e| AiError::Model(e.to_string()))?;
@@ -129,7 +164,7 @@ mod tests {
         let sig: Vec<f32> = (0..total)
             .map(|i| 0.1 * ((i as f32) * 0.05).sin())
             .collect();
-        let mut ai = AiDenoiser::new(1, MAX_REDUCTION_DB).unwrap();
+        let mut ai = AiDenoiser::new(1, MAX_REDUCTION_DB, AiMode::Auto).unwrap();
         let mut out = vec![Vec::new()];
         let mut pos = 0;
         while pos < total {

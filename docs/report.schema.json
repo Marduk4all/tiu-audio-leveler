@@ -904,6 +904,7 @@
             "enabled",
             "engine",
             "ai_reduction_db",
+            "ai_mode",
             "gain_rule",
             "reduction_db",
             "oversubtraction",
@@ -927,6 +928,14 @@
             },
             "ai_reduction_db": {
               "type": "number"
+            },
+            "ai_mode": {
+              "enum": [
+                "auto",
+                "smooth",
+                "full",
+                "gain-only"
+              ]
             },
             "gain_rule": {
               "enum": [

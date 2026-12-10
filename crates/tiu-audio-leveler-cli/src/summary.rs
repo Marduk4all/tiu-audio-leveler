@@ -338,6 +338,10 @@ const PRESET_COMMENTS: &[(&str, &str)] = &[
         "KI: stärkste Absenkung, 100 = unbegrenzt; kleiner klingt natürlicher",
     ),
     (
+        "denoise.ai_mode",
+        "KI: smooth (Standard) = nie „nichts tun“, auto = Modell entscheidet, full/gain-only = noch weniger Umschalten",
+    ),
+    (
         "denoise.gain_rule",
         "wiener-dd = weniger Musical Noise, subtract = klassisch",
     ),

@@ -219,6 +219,8 @@ pub struct DenoiseSettings {
     pub engine: DenoiseEngine,
     /// Stärkste Absenkung der KI in dB (100 = unbegrenzt).
     pub ai_reduction_db: f64,
+    /// Wie die KI zwischen ihren Verarbeitungsarten umschaltet.
+    pub ai_mode: AiMode,
     pub gain_rule: GainRuleSetting,
     /// Maximale Absenkung in dB.
     pub reduction_db: f64,
@@ -242,6 +244,32 @@ pub enum DenoiseEngine {
     Spectral,
     /// KI-Rauschminderung (DeepFilterNet3), 48 kHz intern, deutlich langsamer.
     Ai,
+}
+
+/// Umschaltverhalten der KI-Rauschminderung (siehe `tiu_audio_leveler_ai::AiMode`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AiMode {
+    /// Das Modell entscheidet je Frame.
+    Auto,
+    /// Nie „sauber, nichts tun“; Pausen weiter auf null (Standard).
+    #[default]
+    Smooth,
+    /// Immer volle Verarbeitung, auch in Pausen (keine Nullmaske).
+    Full,
+    /// Immer nur Stufe 1 (Gain je Frequenzband, ohne Deep Filtering).
+    GainOnly,
+}
+
+impl From<AiMode> for tiu_audio_leveler_ai::AiMode {
+    fn from(m: AiMode) -> Self {
+        match m {
+            AiMode::Auto => Self::Auto,
+            AiMode::Smooth => Self::Smooth,
+            AiMode::Full => Self::Full,
+            AiMode::GainOnly => Self::GainOnly,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -320,6 +348,7 @@ impl Default for DenoiseSettings {
             enabled: true,
             engine: DenoiseEngine::Ai,
             ai_reduction_db: 60.0,
+            ai_mode: AiMode::Smooth,
             gain_rule: GainRuleSetting::WienerDd,
             reduction_db: 12.0,
             oversubtraction: 1.3,
@@ -363,9 +392,10 @@ impl Default for LevelerSettings {
     fn default() -> Self {
         LevelerSettings {
             enabled: true,
-            // Seit dem Abstandstest (2026-11-27): bewusst überkorrigierend,
-            // gleicht wechselnden Mikrofonabstand (1 m ↔ 5 cm) voll aus.
-            strength: 1.3,
+            // 100 % = Sprecher gleich laut. Nur das Preset „podcast-kraeftig“ korrigiert
+            // bewusst über (130 %, Abstandstest 2026-11-27) und gleicht wechselnden
+            // Mikrofonabstand (1 m ↔ 5 cm) voll aus.
+            strength: 1.0,
             max_boost_db: 20.0,
             max_cut_db: 10.0,
             pause_max_boost_db: 0.0,
@@ -618,11 +648,12 @@ fn merge(base: &mut toml::Table, patch: toml::Table) {
 }
 
 /// Namen der eingebauten Presets.
-pub const PRESET_NAMES: [&str; 4] = [
+pub const PRESET_NAMES: [&str; 5] = [
     "podcast-stereo",
     "podcast-mono",
     "podcast-kraeftig",
     "ebu-r128",
+    "ki-rauschminderung",
 ];
 
 /// Kurzbeschreibung der eingebauten Presets.
@@ -632,6 +663,9 @@ pub fn preset_description(name: &str) -> &'static str {
         "podcast-mono" => "natürlich, −19 LUFS (Mono-Podcast)",
         "podcast-kraeftig" => "kräftig: Pausen fast still, dichter, −16 LUFS",
         "ebu-r128" => "Rundfunk, −23 LUFS, natürlicher Raumton",
+        "ki-rauschminderung" => {
+            "nur KI-Rauschminderung (mit automatischem Brummfilter), kein Leveling"
+        }
         _ => "",
     }
 }
@@ -643,6 +677,7 @@ impl Settings {
             "podcast-stereo" | "podcast-kraeftig" => -16.0,
             "podcast-mono" => -19.0,
             "ebu-r128" => -23.0,
+            "ki-rauschminderung" => -16.0,
             _ => return None,
         };
         let mut s = Settings {
@@ -669,6 +704,21 @@ impl Settings {
             s.compressor.amount = 0.6;
             s.gate.enabled = true;
             s.gate.floor_dbfs = -60.0;
+            // Überkorrigierend: gleicht auch starke Abstandswechsel (1 m ↔ 5 cm) aus.
+            s.leveler.strength = 1.3;
+        }
+        if name == "ki-rauschminderung" {
+            // Nur die KI (und der Brummfilter, der nur bei erkanntem Brummen wirkt):
+            // keine Veränderung von Pegel, Dynamik oder Klang außer dem Rauschen.
+            s.denoise.enabled = true;
+            s.denoise.engine = DenoiseEngine::Ai;
+            s.highpass.enabled = false;
+            s.knock.enabled = false;
+            s.leveler.enabled = false;
+            s.gate.enabled = false;
+            s.compressor.enabled = false;
+            s.deesser.enabled = false;
+            s.loudness.enabled = false;
         }
         Some(s)
     }
@@ -925,6 +975,27 @@ mod tests {
             Settings::preset("ebu-r128").unwrap().loudness.target_lufs,
             -23.0
         );
+    }
+
+    #[test]
+    fn leveler_is_100_percent_except_in_the_punchy_preset() {
+        for name in PRESET_NAMES {
+            let want = if name == "podcast-kraeftig" { 1.3 } else { 1.0 };
+            assert_eq!(
+                Settings::preset(name).unwrap().leveler.strength,
+                want,
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn ai_only_preset_changes_nothing_but_noise() {
+        let s = Settings::preset("ki-rauschminderung").unwrap();
+        assert!(s.ai_denoise());
+        assert!(!s.leveler.active());
+        assert!(!s.compressor.enabled && !s.gate.enabled && !s.deesser.enabled);
+        assert!(!s.highpass.enabled && !s.knock.enabled && !s.loudness.enabled);
     }
 
     #[test]

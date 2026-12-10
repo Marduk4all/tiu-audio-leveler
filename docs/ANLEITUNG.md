@@ -125,7 +125,7 @@ Eingaben können einzelne Audiodateien und Ordner sein (Formate: Abschnitt 9). M
 
 | Option | Wirkung |
 |---|---|
-| `--preset <name or datei.toml>` | `podcast-stereo` (Default, natürlich, −16 LUFS), `podcast-kraeftig` (Pausen fast still, dichter), `podcast-mono` (−19), `ebu-r128` (−23) oder eigene Datei |
+| `--preset <name or datei.toml>` | `podcast-stereo` (Default, natürlich, −16 LUFS), `podcast-kraeftig` (Pausen fast still, dichter, Leveler 130 %), `podcast-mono` (−19), `ebu-r128` (−23), `ki-rauschminderung` (nur KI-Rauschminderung, kein Leveling) oder eigene Datei |
 | `--target-lufs <LUFS>` | Ziel-Lautheit, z. B. `--target-lufs -18` |
 | `--ceiling-dbtp <dBTP>` | Obergrenze des True Peak, z. B. `--ceiling-dbtp -2` |
 | `--ceiling-auto` | Obergrenze nach Ausgabeformat wählen (verlustfrei −1, MP3/AAC/Opus ab 128 kbit/s −1,5, darunter −2 dBTP) |
@@ -145,7 +145,8 @@ Eingaben können einzelne Audiodateien und Ordner sein (Formate: Abschnitt 9). M
 | `--ai` | KI-Rauschminderung (DeepFilterNet3); ist der Standard |
 | `--spectral` | spektrale Rauschreduktion statt der KI (schneller) |
 | `--ai-reduction-db <dB>` | stärkste Absenkung der KI, 6–100 (Default 60; 100 = unbegrenzt); kleiner klingt natürlicher |
-| `--leveler-strength <0–130>` | Stärke des Levelers in Prozent (Default 130, über 100 überkorrigiert) |
+| `--ai-mode <modus>` | Umschaltverhalten der KI: `smooth` (Default, nie „nichts tun“), `auto` (Modell entscheidet), `full` (immer volle Verarbeitung, auch in Pausen), `gain-only` (immer nur Gain-Stufe); hilft gegen Abgehacktes |
+| `--leveler-strength <0–130>` | Stärke des Levelers in Prozent (Default 100, Preset `podcast-kraeftig` 130, über 100 überkorrigiert) |
 | `--highpass <Hz>` | Hochpass-Frequenz (Default 70) |
 | `--knock-reduction <dB>` | Absenkung der Tiefen in Knacksern (Default 15; 0 = nur erkennen) |
 | `--compression <0–100>` | Kompressor in Prozent (Default 40) |
@@ -239,7 +240,7 @@ Was tatsächlich angewendet wurde, steht im Report. Absolut gemeint sind nur Zie
 | `--highpass` | 70 Hz | 80 Hz | Entfernt Rumpeln. Ab etwa 100 Hz verlieren tiefe Stimmen Wärme. |
 | `--knock-reduction` | 15 dB | 20 dB | Knackser leiser. Gleichzeitige Sprache klingt dort kurz dünner. |
 | `--reduction-db` | 12 dB | 15 dB | Weniger Rauschen. Ab etwa 15–18 dB drohen „blubbernde“ Artefakte. |
-| `--leveler-strength` | 130 % | 130 % | Gleicht auch starke Abstandswechsel (1 m ↔ 5 cm) aus; leise Stellen landen etwas über den lauten. 100 % = gleich laut, 60 % natürlicher und lebendiger, aber Pegelunterschiede bleiben hörbar. |
+| `--leveler-strength` | 100 % | 130 % | Über 100 % gleicht er auch starke Abstandswechsel (1 m ↔ 5 cm) aus; leise Stellen landen etwas über den lauten. 100 % = gleich laut, 60 % natürlicher und lebendiger, aber Pegelunterschiede bleiben hörbar. |
 | `--compression` | 40 % (1,5:1) | 60 % (2:1) | Laute Stellen dichter. Zu hoch klingt gepresst. |
 | `--deesser` | aus | aus | Zischlaute dämpfen; 4–8 dB klingen natürlich, mehr lispelt schnell. Frequenz: `--set deesser.frequency_hz=7500` für höhere Stimmen. |
 | `--pause-floor` | aus | −60 dBFS | Pausen fast still. Kann an Pausengrenzen „atmen“. |
@@ -306,6 +307,7 @@ tiu-audio-leveler process a.wav -o fertig/ --set denoise.reduction_db=15 --set l
 | `denoise.enabled` | `true` | | Rauschreduktion an/aus (ohne sie auch keine Knackser-Absenkung) |
 | `denoise.engine` | `ai` | `spectral`, `ai` | Verfahren: spektral (schnell, mit Rauschprofil) oder KI (DeepFilterNet3) |
 | `denoise.ai_reduction_db` | 60 | 6–100 | nur KI: stärkste Absenkung (100 = unbegrenzt) |
+| `denoise.ai_mode` | smooth | auto, smooth, full, gain-only | nur KI: wie das Modell zwischen Verarbeitungsarten umschaltet |
 | `denoise.gain_rule` | `wiener-dd` | `wiener-dd`, `subtract` | Gain-Regel; `wiener-dd` erzeugt weniger „Musical Noise“ |
 | `denoise.reduction_db` | 12 | 0–40 | maximale Absenkung (dB) |
 | `denoise.oversubtraction` | 1,3 | 0,5–4 | Überschätzung des Rauschens |
@@ -322,7 +324,7 @@ tiu-audio-leveler process a.wav -o fertig/ --set denoise.reduction_db=15 --set l
 | `knock.max_speech_to_low_db` | −15 | −30 … −5 | Sprachband (300–3400 Hz) so weit unter den Tiefen (20–300 Hz) ⇒ Störgeräusch |
 | `knock.reduction_db` | 15 | 0–40 | Absenkung der Tiefen in Knacksern; 0 = nur erkennen |
 | `leveler.enabled` | `true` | | Leveler an/aus |
-| `leveler.strength` | 1,3 | 0–1,3 | 0 = keine Wirkung, 1 = volle Angleichung, darüber Überkorrektur |
+| `leveler.strength` | 1,0 (kräftig: 1,3) | 0–1,3 | 0 = keine Wirkung, 1 = volle Angleichung, darüber Überkorrektur |
 | `leveler.max_boost_db` | 20 | 0–20 | größte Anhebung |
 | `leveler.max_cut_db` | 10 | 0–20 | größte Absenkung |
 | `leveler.pause_max_boost_db` | 0 | −10–10 | Obergrenze des Gains in langen Pausen |
@@ -373,6 +375,7 @@ tiu-audio-leveler process a.wav -o fertig/ --set denoise.reduction_db=15 --set l
 - **Tempo:** etwa 10-fache Echtzeit je Kern. Eine Stunde Material braucht etwa sechs Minuten. Der Fortschritt heißt „KI-Entrauschen“.
 - **Ablauf:** Das Audio wird auf 48 kHz gewandelt (nur das kann das Netz), gereinigt, zurückgewandelt und mit der ursprünglichen Rate und exakt gleicher Länge an die übrigen Stufen gegeben. Dafür wird temporärer Plattenplatz von etwa 4 Byte je Sample gebraucht (eine Stunde Stereo bei 48 kHz: etwa 1,4 GB). Mit `--ai` entfallen die spektrale Rauschreduktion und ihr Rauschprofil; Brummfilter und Hochpass laufen danach. Das Brummen wird im Original gesucht, vor der KI, weil die KI es nur teilweise senkt (etwa 15 dB) und es danach nicht mehr sicher gefunden würde.
 - **Stärke:** `--ai-reduction-db 15` (Standard 60) begrenzt die Absenkung und lässt etwas Raumklang stehen.
+- **Abgehackt:** Das Modell schaltet je Frame zwischen Nullmaske (nur Rauschen), voller Verarbeitung, Gain-Stufe allein und „sauber, nichts tun“. Standard ist `smooth` (verhindert das Durchlassen); `auto` ist das Verhalten des Modells, `full` schaltet gar nicht um (mehr Restrauschen in Pausen), `gain-only` ist am sanftesten. In der App: „Rauschreduktion“ → „KI“ → „KI: Umschaltverhalten“.
 - **Reproduzierbarkeit:** Auf einem Rechner ist das Ergebnis jedes Mal gleich; zwischen verschiedenen Prozessoren oder Betriebssystemen können die letzten Bits abweichen.
 - Der JSON-Report enthält einen Block `ai_denoise` (Modell, Stärke, Umrechnung, Zeit).
 

@@ -87,6 +87,10 @@ fn choice_en(de: &str) -> Option<&'static str> {
     Some(match de {
         "Spektral (schnell, mit Rauschprofil)" => "Spectral (fast, noise profile)",
         "KI (DeepFilterNet3, langsamer)" => "AI (DeepFilterNet3, slower)",
+        "Automatisch (Modell entscheidet)" => "Automatic (model decides)",
+        "Weich (nie „nichts tun“)" => "Smooth (never “do nothing”)",
+        "Immer volle Verarbeitung" => "Always full processing",
+        "Immer nur Gain-Stufe" => "Always gain stage only",
         "Wiener (weniger Musical Noise)" => "Wiener (less musical noise)",
         "Power Subtraction (klassisch)" => "Power subtraction (classic)",
         "getrimmtes Mittel" => "trimmed mean",
@@ -124,6 +128,7 @@ fn preset_en(name: &str) -> &'static str {
         "podcast-mono" => "natural, −19 LUFS (mono podcast)",
         "podcast-kraeftig" => "punchy: near-silent pauses, denser, −16 LUFS",
         "ebu-r128" => "broadcast, −23 LUFS, natural room tone",
+        "ki-rauschminderung" => "AI noise reduction only (with automatic hum filter), no leveling",
         _ => "",
     }
 }
@@ -156,7 +161,7 @@ fn param_en(key: &str) -> Option<(&'static str, &'static str)> {
         ),
         "denoise.enabled" => (
             "Noise reduction on",
-            "Noise profile taken automatically from the quietest pauses and subtracted spectrally. Off: no handling-noise reduction either.",
+            "Noise reduction on or off. Off: no handling-noise reduction either. Pick the method (AI or spectral) below; each method has its own group of settings.",
         ),
         "denoise.engine" => (
             "Method",
@@ -165,6 +170,10 @@ fn param_en(key: &str) -> Option<(&'static str, &'static str)> {
         "denoise.ai_reduction_db" => (
             "AI: max. reduction",
             "Only with the AI method. 100 = unlimited; lower keeps some room sound and sounds more natural.",
+        ),
+        "denoise.ai_mode" => (
+            "AI: switching behavior",
+            "The model switches per frame between a zero mask (noise only), full processing, gain stage only and “clean, do nothing”. If it sounds choppy: “Smooth” never lets signal pass untouched; “Always full processing” never switches (leaves more residual noise in pauses); “Always gain stage only” is gentlest but less thorough.",
         ),
         "denoise.reduction_db" => (
             "Max. reduction",

@@ -128,7 +128,7 @@ Inputs can be individual audio files and folders (formats: section 9). With `-r`
 
 | Option | Effect |
 |---|---|
-| `--preset <name or file.toml>` | `podcast-stereo` (default, natural, −16 LUFS), `podcast-kraeftig` (punchy: near-silent pauses, denser), `podcast-mono` (−19), `ebu-r128` (−23) or your own file |
+| `--preset <name or file.toml>` | `podcast-stereo` (default, natural, −16 LUFS), `podcast-kraeftig` (punchy: near-silent pauses, denser, leveler 130 %), `podcast-mono` (−19), `ebu-r128` (−23), `ki-rauschminderung` (AI noise reduction only, no leveling) or your own file |
 | `--target-lufs <LUFS>` | target loudness, e.g. `--target-lufs -18` |
 | `--ceiling-dbtp <dBTP>` | true-peak ceiling, e.g. `--ceiling-dbtp -2` |
 | `--ceiling-auto` | choose the ceiling by output format (lossless −1, MP3/AAC/Opus from 128 kbit/s −1.5, below −2 dBTP) |
@@ -148,7 +148,8 @@ Inputs can be individual audio files and folders (formats: section 9). With `-r`
 | `--ai` | AI noise reduction (DeepFilterNet3); this is the default |
 | `--spectral` | spectral noise reduction instead of the AI (faster) |
 | `--ai-reduction-db <dB>` | strongest AI reduction, 6–100 (default 60; 100 = unlimited); lower sounds more natural |
-| `--leveler-strength <0–130>` | leveler strength in percent (default 130; above 100 overcorrects) |
+| `--ai-mode <mode>` | how the AI switches: `smooth` (default, never “do nothing”), `auto` (model decides), `full` (always full processing, also in pauses), `gain-only` (always gain stage only); helps against choppiness |
+| `--leveler-strength <0–130>` | leveler strength in percent (default 100; the `podcast-kraeftig` preset uses 130; above 100 overcorrects) |
 | `--highpass <Hz>` | high-pass frequency (default 70) |
 | `--knock-reduction <dB>` | reduction of the lows in knocks (default 15; 0 = detect only) |
 | `--compression <0–100>` | compressor in percent (default 40) |
@@ -246,7 +247,7 @@ What was actually applied is in the report. Only target loudness, peak ceiling a
 | `--highpass` | 70 Hz | 80 Hz | Removes rumble. Above about 100 Hz, deep voices lose warmth. |
 | `--knock-reduction` | 15 dB | 20 dB | Quieter knocks. Simultaneous speech briefly sounds thinner there. |
 | `--reduction-db` | 12 dB | 15 dB | Less noise. Above about 15–18 dB, "bubbly" artifacts become likely. |
-| `--leveler-strength` | 130 % | 130 % | Also evens out large distance changes (1 m ↔ 5 cm); quiet passages end up slightly above loud ones. 100 % = equally loud; 60 % is more natural and lively, but level differences stay audible. |
+| `--leveler-strength` | 100 % | 130 % | Above 100 % it also evens out large distance changes (1 m ↔ 5 cm); quiet passages end up slightly above loud ones. 100 % = equally loud; 60 % is more natural and lively, but level differences stay audible. |
 | `--compression` | 40 % (1.5:1) | 60 % (2:1) | Loud passages denser. Too high sounds squashed. |
 | `--deesser` | off | off | Tames sibilants; 4–8 dB sounds natural, more quickly lisps. Frequency: `--set deesser.frequency_hz=7500` for higher voices. |
 | `--pause-floor` | off | −60 dBFS | Near-silent pauses. May "breathe" at pause edges. |
@@ -313,6 +314,7 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 | `denoise.enabled` | `true` | | noise reduction on/off (without it, no handling-noise reduction either) |
 | `denoise.engine` | `ai` | `spectral`, `ai` | method: spectral (fast, noise profile) or AI (DeepFilterNet3) |
 | `denoise.ai_reduction_db` | 60 | 6–100 | AI only: strongest reduction (100 = unlimited) |
+| `denoise.ai_mode` | smooth | auto, smooth, full, gain-only | AI only: how the model switches between processing types |
 | `denoise.gain_rule` | `wiener-dd` | `wiener-dd`, `subtract` | gain rule; `wiener-dd` produces less "musical noise" |
 | `denoise.reduction_db` | 12 | 0–40 | maximum reduction (dB) |
 | `denoise.oversubtraction` | 1.3 | 0.5–4 | overestimation of the noise |
@@ -329,7 +331,7 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 | `knock.max_speech_to_low_db` | −15 | −30 … −5 | speech band (300–3400 Hz) this far below the lows (20–300 Hz) ⇒ noise |
 | `knock.reduction_db` | 15 | 0–40 | reduction of the lows in knocks; 0 = detect only |
 | `leveler.enabled` | `true` | | leveler on/off |
-| `leveler.strength` | 1.3 | 0–1.3 | 0 = no effect, 1 = full alignment, above that overcorrection |
+| `leveler.strength` | 1.0 (punchy: 1.3) | 0–1.3 | 0 = no effect, 1 = full alignment, above that overcorrection |
 | `leveler.max_boost_db` | 20 | 0–20 | largest boost |
 | `leveler.max_cut_db` | 10 | 0–20 | largest cut |
 | `leveler.pause_max_boost_db` | 0 | −10–10 | upper limit of the gain in long pauses |
@@ -380,6 +382,7 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 - **Speed:** about 10× real time per core. A one-hour file takes about six minutes. Progress shows as "AI noise reduction".
 - **How:** the audio is converted to 48 kHz (the only rate the network supports), cleaned, converted back and passed on to the other stages at its original rate with exactly the same length. This needs temporary disk space of about 4 bytes per sample (a one-hour stereo file at 48 kHz: about 1.4 GB). With `--ai` the spectral noise reduction and its noise profile are skipped; hum filter and high-pass run afterwards. Hum is searched for in the original, before the AI, because the AI lowers hum only partly (about 15 dB) and it would no longer be found reliably afterwards.
 - **Strength:** `--ai-reduction-db 15` (default 60) limits the reduction and keeps some room sound.
+- **Choppy:** The model switches per frame between a zero mask (noise only), full processing, gain stage only and “clean, do nothing”. Default is `smooth` (stops the pass-through); `auto` is the model’s own behavior, `full` never switches (more residual noise in pauses), `gain-only` is gentlest. In the app: “Noise reduction” → “AI” → “AI: switching behavior”.
 - **Reproducibility:** on one computer the result is identical every time; between different processors or operating systems the last bits can differ.
 - The JSON report has an `ai_denoise` block (model, strength, resampling, time).
 

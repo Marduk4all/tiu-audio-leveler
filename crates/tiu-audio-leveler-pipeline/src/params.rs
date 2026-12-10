@@ -87,6 +87,17 @@ pub const PARAM_GROUPS: [&str; 11] = [
     "Ausgabe",
 ];
 
+/// Untergruppe innerhalb einer Gruppe: bei der Rauschreduktion `"ai"` (KI) oder
+/// `"spectral"` (spektral); `None` für die gemeinsamen Einstellungen.
+pub fn subgroup(key: &str) -> Option<&'static str> {
+    match key {
+        "denoise.enabled" | "denoise.engine" => None,
+        "denoise.ai_reduction_db" | "denoise.ai_mode" => Some("ai"),
+        k if k.starts_with("denoise.") => Some("spectral"),
+        _ => None,
+    }
+}
+
 /// Alle Einstellungen.
 pub const PARAMS: &[ParamSpec] = &[
     // ---- Brummfilter
@@ -146,7 +157,7 @@ pub const PARAMS: &[ParamSpec] = &[
         "Rauschreduktion an",
         ParamKind::Bool,
         true,
-        "Rauschprofil automatisch aus den ruhigsten Pausen, spektral abziehen. Aus: auch keine Knackser-Absenkung."
+        "Rauschreduktion ein oder aus. Aus: auch keine Knackser-Absenkung. Das Verfahren (KI oder spektral) wählst du darunter; die Einstellungen stehen je Verfahren in einer eigenen Gruppe."
     ),
     p!(
         "denoise.engine",
@@ -164,8 +175,21 @@ pub const PARAMS: &[ParamSpec] = &[
         "Rauschreduktion",
         "KI: max. Absenkung",
         float(6.0, 100.0, "dB", 0),
-        false,
+        true,
         "Nur beim Verfahren KI. 100 = unbegrenzt; kleiner lässt etwas Raumklang stehen und klingt natürlicher."
+    ),
+    p!(
+        "denoise.ai_mode",
+        "Rauschreduktion",
+        "KI: Umschaltverhalten",
+        ParamKind::Choice(&[
+            ("smooth", "Weich (nie „nichts tun“)"),
+            ("auto", "Automatisch (Modell entscheidet)"),
+            ("full", "Immer volle Verarbeitung"),
+            ("gain-only", "Immer nur Gain-Stufe")
+        ]),
+        true,
+        "Das Modell schaltet je Frame zwischen Nullmaske (nur Rauschen), voller Verarbeitung, Gain-Stufe allein und „sauber, nichts tun“ um. Klingt es abgehackt: „Weich“ verhindert das Durchlassen; „Immer volle Verarbeitung“ ist ganz ohne Umschalten (lässt in Pausen mehr Restrauschen); „Immer nur Gain-Stufe“ ist am sanftesten, aber weniger gründlich."
     ),
     p!(
         "denoise.reduction_db",
@@ -786,7 +810,7 @@ mod tests {
     #[test]
     fn get_and_set_values() {
         let mut s = Settings::default();
-        assert_eq!(s.get_value("leveler.strength"), Some(1.3.into()));
+        assert_eq!(s.get_value("leveler.strength"), Some(1.0.into()));
         s.set_value("leveler.strength", 0.25.into()).unwrap();
         assert_eq!(s.leveler.strength, 0.25);
         s.set_value("denoise.profile.statistic", "median".into())

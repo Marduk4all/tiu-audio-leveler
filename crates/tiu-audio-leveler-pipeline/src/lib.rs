@@ -32,7 +32,9 @@ pub use job::{
     process_file, resolve_output_spec,
 };
 pub use noise::{load_profile, save_profile};
-pub use params::{PARAM_GROUPS, PARAMS, ParamKind, ParamSpec, lookup, param, settings_table};
+pub use params::{
+    PARAM_GROUPS, PARAMS, ParamKind, ParamSpec, lookup, param, settings_table, subgroup,
+};
 pub use progress::{CancelToken, NoProgress, Pass, ProgressSink};
 pub use report::{
     AiDenoiseReport, AlbumReport, BroadcastReport, CompressorReport, DeesserReport, DenoiseReport,
@@ -40,10 +42,10 @@ pub use report::{
     OutputInfo, SyncPoint, SyncReport,
 };
 pub use settings::{
-    BITRATES, BitDepth, CompressorSettings, DeesserSettings, DenoiseEngine, DenoiseSettings,
-    DitherMode, FftSize, GainRuleSetting, GateSettings, HighpassSettings, HumFrequency,
-    HumHarmonics, HumSettings, KnockSettings, LevelerSettings, LimiterSettings, LoudnessMeasure,
-    LoudnessMode, LoudnessSettings, OutputFormat, OutputSettings, PRESET_NAMES,
+    AiMode, BITRATES, BitDepth, CompressorSettings, DeesserSettings, DenoiseEngine,
+    DenoiseSettings, DitherMode, FftSize, GainRuleSetting, GateSettings, HighpassSettings,
+    HumFrequency, HumHarmonics, HumSettings, KnockSettings, LevelerSettings, LimiterSettings,
+    LoudnessMeasure, LoudnessMode, LoudnessSettings, OutputFormat, OutputSettings, PRESET_NAMES,
     PRESET_SCHEMA_VERSION, ProfileSettings, Settings, StatisticSetting, preset_description,
 };
 pub use tiu_audio_leveler_analysis::{LevelerStats, LoudnessStats, NoiseProfile, ProfileSource};

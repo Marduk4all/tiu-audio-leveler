@@ -65,7 +65,7 @@ Es gibt das Programm als **Desktop-App** (macOS, Windows, Linux) und als **Komma
 
 | | |
 |---|---|
-| **Adaptiver Leveler** | Gleicht unterschiedlich laute Sprecher und Phrasen an. Die Wechsel liegen in den Pausen, Pausen werden nicht angehoben. Die Stärke reicht bis 130 % (Überkorrektur) für große Abstandswechsel zum Mikrofon. |
+| **Adaptiver Leveler** | Gleicht unterschiedlich laute Sprecher und Phrasen an. Die Wechsel liegen in den Pausen, Pausen werden nicht angehoben. Die Stärke ist standardmäßig 100 % (Sprecher gleich laut) und reicht bis 130 % (Überkorrektur, im Preset `podcast-kraeftig`) für große Abstandswechsel zum Mikrofon. |
 | **Rauschreduktion** | Alternativ das schnellere spektrale Verfahren (`--spectral`) mit einem Rauschprofil, das automatisch in den ruhigsten Pausen jeder Datei gefunden oder einmal aus einer Raumton-Aufnahme gelernt wird. **Standard ist die KI-Rauschminderung** (DeepFilterNet3, fest eingebaut, offline), die auch Tastatur- und Klickgeräusche und wechselndes Rauschen entfernt; Stärke 6–100 dB (Standard 60). |
 | **Griffgeräusche entfernen** | Erkennt tieffrequente Knackser und Griffgeräusche am Mikrofon, senkt sie ab und verhindert, dass der Leveler sie anhebt. |
 | **Kompressor** | Fängt kurze laute Momente wie Lachen und Ausrufe sanft ab. |
@@ -74,7 +74,7 @@ Es gibt das Programm als **Desktop-App** (macOS, Windows, Linux) und als **Komma
 | **True-Peak-Limiter** | 8-faches Oversampling, Standard −1 dBTP, sicher für MP3/AAC. |
 | **Hochpass** | Entfernt Rumpeln und Trittschall. |
 | **Vorschau mit A/B-Vergleich** | Eine Datei mit den aktuellen Einstellungen rechnen, Original und Ergebnis als Wellenform sehen (zoomen, scrollen) und beim Abhören umschalten, wahlweise bei gleicher Lautheit. Ein Mix-Regler mischt Original und Ergebnis wie ein Dry/Wet-Regler; der Export enthält genau diese Mischung. |
-| **Presets** | `podcast-stereo`, `podcast-mono`, `podcast-kraeftig`, `ebu-r128`, dazu eigene TOML-Presets, die App und Kommandozeile gemeinsam nutzen. |
+| **Presets** | `podcast-stereo`, `podcast-mono`, `podcast-kraeftig`, `ebu-r128`, `ki-rauschminderung` (nur KI-Rauschminderung, kein Leveling), dazu eigene TOML-Presets, die App und Kommandozeile gemeinsam nutzen. |
 | **Reports** | Tabelle in der Konsole und JSON-Report (mit Schema) mit Lautheit, True Peak, LRA, Rauschpegel und Gain-Änderungen je Datei. |
 | **Sicher** | Verändert nie die Originale, schreibt keine halbfertigen Dateien, liefert bei gleicher Eingabe byte-identische Ergebnisse und verarbeitet auch stundenlange Dateien mit nahezu konstantem Speicherbedarf. |
 | **Formate** | Eingabe: WAV/RF64, MP3, M4A/AAC/ALAC, FLAC, OGG Vorbis, Opus, AIFF. Ausgabe: WAV, FLAC, MP3, Opus eingebaut; AAC (M4A) braucht ein installiertes `ffmpeg`. |
