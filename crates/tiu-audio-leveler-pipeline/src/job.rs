@@ -119,6 +119,19 @@ fn prepare_input(path: &Path, cancel: &CancelToken) -> Result<Input> {
     })
 }
 
+/// Ergebnis der KI-Vorstufe.
+struct AiStage {
+    /// Entrauschte Eingabe (oder die unveränderte, wenn die KI aus ist).
+    input: Input,
+    /// Danach geltende Einstellungen (die spektrale Rauschreduktion entfällt).
+    settings: Settings,
+    report: Option<AiDenoiseReport>,
+    /// Brummen, **vor** der KI im Original gesucht (`None`: ohne KI, dann sucht
+    /// die Analyse selbst). Die KI senkt Brummen nur teilweise, sodass es danach
+    /// nicht mehr sicher erkannt würde; der Brummfilter läuft trotzdem nach ihr.
+    hum: Option<Option<HumPlan>>,
+}
+
 /// KI-Vorstufe, falls gewählt: liefert die entrauschte Eingabe und die danach
 /// geltenden Einstellungen (die spektrale Rauschreduktion entfällt dann).
 fn apply_ai(
@@ -127,14 +140,27 @@ fn apply_ai(
     id: usize,
     progress: &dyn ProgressSink,
     cancel: &CancelToken,
-) -> Result<(Input, Settings, Option<AiDenoiseReport>)> {
+) -> Result<AiStage> {
     if !settings.ai_denoise() {
-        return Ok((source, settings.clone(), None));
+        return Ok(AiStage {
+            input: source,
+            settings: settings.clone(),
+            report: None,
+            hum: None,
+        });
     }
+    let mut original = open(&source, settings)?;
+    let hum = detect_hum(original.as_mut(), source.path(), settings, cancel)?;
+    drop(original);
     let (input, report) = ai_denoise(&source, settings, id, progress, cancel)?;
     let mut eff = settings.clone();
     eff.denoise.enabled = false;
-    Ok((input, eff, Some(report)))
+    Ok(AiStage {
+        input,
+        settings: eff,
+        report: Some(report),
+        hum: Some(hum),
+    })
 }
 
 /// Quelle für die Verarbeitung, bei Bedarf auf Mono gemischt.
@@ -459,11 +485,14 @@ struct Planned {
 }
 
 /// Pass 1, Profilentscheidung und Leveler-Kurve, gemeinsam für analyze/process/learn.
+/// `hum_pre`: schon vor der KI gefundenes Brummen (`Some`) statt neuer Suche.
+#[allow(clippy::too_many_arguments)]
 fn analyze_and_plan(
     src: &mut dyn AudioSource,
     path: &Path,
     settings: &Settings,
     forced: Option<&NoiseProfile>,
+    hum_pre: Option<Option<HumPlan>>,
     id: usize,
     progress: &dyn ProgressSink,
     cancel: &CancelToken,
@@ -471,7 +500,10 @@ fn analyze_and_plan(
     let d = &settings.denoise;
     let fft = fft_size_for(d, src.spec().sample_rate);
     let stft = needs_analysis(settings).then_some(fft);
-    let hum = detect_hum(src, path, settings, cancel)?;
+    let hum = match hum_pre {
+        Some(h) => h.filter(|_| settings.hum.enabled),
+        None => detect_hum(src, path, settings, cancel)?,
+    };
     let a = analysis_pass(
         src,
         path,
@@ -526,8 +558,16 @@ pub fn analyze_file(
     let started = Instant::now();
     let mut src = open(&prepare_input(path, cancel)?, settings)?;
     progress.file_started(id, src.total_frames(), 1);
-    let Planned { a, noise, leveler } =
-        analyze_and_plan(src.as_mut(), path, settings, None, id, progress, cancel)?;
+    let Planned { a, noise, leveler } = analyze_and_plan(
+        src.as_mut(),
+        path,
+        settings,
+        None,
+        None,
+        id,
+        progress,
+        cancel,
+    )?;
     progress.file_finished(id);
     let mut warnings = Vec::new();
     let denoise = noise.filter(|_| settings.denoise.enabled).map(|p| {
@@ -562,7 +602,7 @@ pub fn learn_profile(
     let mut src = open(&prepare_input(path, cancel)?, &s)?;
     progress.file_started(0, src.total_frames(), 1);
     let Planned { a, noise, .. } =
-        analyze_and_plan(src.as_mut(), path, &s, None, 0, progress, cancel)?;
+        analyze_and_plan(src.as_mut(), path, &s, None, None, 0, progress, cancel)?;
     progress.file_finished(0);
     let plan = noise.expect("Rauschreduktion aktiv");
     let profile = plan.profile.ok_or_else(|| {
@@ -1179,10 +1219,12 @@ fn knock_report(a: &InputAnalysis, settings: &Settings) -> Option<KnockReport> {
 }
 
 /// Pass 1 und 2 ohne Fortschrittsrahmen.
+#[allow(clippy::too_many_arguments)]
 fn prepare(
     source: &Input,
     settings: &Settings,
     opts: &JobOptions,
+    hum_pre: Option<Option<HumPlan>>,
     probe: bool,
     id: usize,
     progress: &dyn ProgressSink,
@@ -1204,6 +1246,7 @@ fn prepare(
         input,
         settings,
         opts.noise_profile.as_deref(),
+        hum_pre,
         id,
         progress,
         cancel,
@@ -2069,9 +2112,14 @@ pub fn process_file(
         frames,
         prepare_passes(settings) + 1 + u32::from(settings.ai_denoise()),
     );
-    let (source, eff, ai) = apply_ai(source, settings, id, progress, cancel)?;
+    let AiStage {
+        input: source,
+        settings: eff,
+        report: ai,
+        hum,
+    } = apply_ai(source, settings, id, progress, cancel)?;
     let settings = &eff;
-    let mut prep = prepare(&source, settings, opts, true, id, progress, cancel)?;
+    let mut prep = prepare(&source, settings, opts, hum, true, id, progress, cancel)?;
     prep.ai = ai;
     let mut warnings = Vec::new();
     let gain = normalization_gain(
@@ -2117,9 +2165,18 @@ pub fn process_album(
             frames,
             prepare_passes(settings) + u32::from(settings.ai_denoise()),
         );
-        let r = apply_ai(source, settings, id, progress, cancel).and_then(|(source, eff, ai)| {
-            let mut p = prepare(&source, &eff, opts, false, id, progress, cancel)?;
-            p.ai = ai;
+        let r = apply_ai(source, settings, id, progress, cancel).and_then(|st| {
+            let mut p = prepare(
+                &st.input,
+                &st.settings,
+                opts,
+                st.hum,
+                false,
+                id,
+                progress,
+                cancel,
+            )?;
+            p.ai = st.report;
             Ok(p)
         });
         progress.file_finished(id);
