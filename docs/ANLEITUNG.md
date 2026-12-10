@@ -196,7 +196,7 @@ Eine schlichte Oberfläche zum Testen: Dateien importieren, alle Einstellungen v
   <img src="images/gui-result-de.png" width="420" alt="Ergebnis nach dem Export">
 </p>
 <p align="center">
-  <img src="images/gui-preview-de.png" width="420" alt="Vorschau: Wellenform von Original (A) und bearbeiteter Fassung (B), Abspielen-Knopf und A/B-Umschalter">
+  <img src="images/gui-preview-de.png" width="420" alt="Vorschau: Wellenform von Original (A) und bearbeiteter Fassung (B), Abspielen-Knopf, A/B-Umschalter und Mix-Regler">
 </p>
 
 Das Fenster ist von oben nach unten aufgebaut:

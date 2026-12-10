@@ -106,7 +106,10 @@ fn main() {
                 app
             });
         steps(&mut h, 3);
-        // Eine Einstellungsgruppe aufklappen.
+        // Das Menü „Verarbeitungsstufen“ und eine Einstellungsgruppe aufklappen.
+        h.get_by_label(lang.t("Verarbeitungsstufen", "Processing stages"))
+            .click();
+        steps(&mut h, 4);
         h.get_by_label("Leveler").click();
         steps(&mut h, 8);
         save(&mut h, &out.join(format!("gui-settings-{tag}.png")));
@@ -114,6 +117,10 @@ fn main() {
         // Leveler wieder zu, Vorschau des Gesprächs berechnen.
         h.get_by_label("Leveler").click();
         steps(&mut h, 8);
+        // Die Demo-Dateien sind künstlich (Maschinenstimme-Ersatz); die KI würde sie
+        // als Rauschen entfernen. Für Vorschau und Export daher das spektrale Verfahren.
+        h.state_mut().settings_mut().denoise.engine =
+            tiu_audio_leveler_pipeline::DenoiseEngine::Spectral;
         // Erst in den sichtbaren Bereich holen, sonst trifft der Klick nicht.
         h.get_by_label(lang.t("Vorschau berechnen", "Calculate preview"))
             .scroll_to_me();
@@ -132,8 +139,16 @@ fn main() {
             "Waveform: original at the top, result at the bottom",
         ))
         .scroll_to_me();
+        // Mix-Regler auf 60 % und die Messung der Mischung abwarten.
+        h.state_mut().set_mix(Some(0.6));
+        for _ in 0..40 {
+            std::thread::sleep(Duration::from_millis(50));
+            h.step();
+        }
         steps(&mut h, 8);
         save(&mut h, &out.join(format!("gui-preview-{tag}.png")));
+        // Für den Export wieder die reinen Fassungen, wie in der Anleitung beschrieben.
+        h.state_mut().set_mix(None);
 
         // Exportieren und das Ergebnis zeigen.
         let export = if lang == Lang::En {

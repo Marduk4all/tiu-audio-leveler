@@ -319,6 +319,16 @@ impl App {
     }
 
     /// Dateien oder Ordner hinzufügen (wie per Dialog oder Drag & Drop).
+    /// Für Screenshots und Tests: Einstellungen direkt ändern.
+    pub fn settings_mut(&mut self) -> &mut Settings {
+        &mut self.settings
+    }
+
+    /// Für Screenshots und Tests: Mix-Regler der Vorschau setzen.
+    pub fn set_mix(&mut self, mix: Option<f32>) {
+        self.mix = mix;
+    }
+
     pub fn add_inputs(&mut self, paths: impl IntoIterator<Item = PathBuf>) {
         for p in paths {
             if !self.inputs.contains(&p) {

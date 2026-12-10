@@ -199,7 +199,7 @@ A simple interface for testing: import files, adjust all settings, export result
   <img src="images/gui-result-en.png" width="420" alt="Result after export">
 </p>
 <p align="center">
-  <img src="images/gui-preview-en.png" width="420" alt="Preview: waveform of the original (A) and the processed version (B), Play button and A/B switch">
+  <img src="images/gui-preview-en.png" width="420" alt="Preview: waveform of the original (A) and the processed version (B), Play button, A/B switch and mix slider">
 </p>
 
 The window is laid out from top to bottom:
