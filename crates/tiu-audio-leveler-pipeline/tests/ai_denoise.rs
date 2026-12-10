@@ -118,3 +118,32 @@ fn spectral_engine_unchanged_and_no_ai_report() {
     let r = run(&input, &dir.join("out.wav"), &s);
     assert!(r.ai_denoise.is_none());
 }
+
+/// Die KI senkt Brummen nur teilweise; erkannt wird es daher im Original, vor
+/// der KI, und der Brummfilter läuft danach (Befund nach 0.5.0).
+#[test]
+fn hum_is_detected_before_the_ai_and_reported() {
+    let dir = temp_dir("b2-hum");
+    let rate = 48_000u32;
+    let voice = speechlike(rate, 1, -20.0, 16.0, 5);
+    let noise = tiu_audio_leveler_testkit::pink_noise(rate, 1, -46.0, 16.0, 9);
+    let sine = tiu_audio_leveler_testkit::sine;
+    let hum = mix(
+        &mix(
+            &sine(rate, 1, 50.0, -34.0, 16.0),
+            &sine(rate, 1, 100.0, -40.0, 16.0),
+            0.0,
+        ),
+        &sine(rate, 1, 150.0, -44.0, 16.0),
+        0.0,
+    );
+    let x = mix(&mix(&voice, &noise, 0.0), &hum, 0.0);
+    let input = dir.join("in.wav");
+    write_wav(&input, rate, SampleFormat::Float32, &x);
+    let mut s = only_ai();
+    s.set_value("hum.enabled", true.into()).unwrap();
+    let r = run(&input, &dir.join("out.wav"), &s);
+    assert!(r.ai_denoise.is_some(), "KI lief nicht");
+    let hum = r.hum.expect("Brummen im Bericht");
+    assert_eq!(hum.base_hz, 50);
+}
