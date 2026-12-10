@@ -1633,50 +1633,65 @@ fn render_pass(
     })
 }
 
-/// Mischt das fertig gerenderte Ergebnis (`wav`) mit dem Original und ersetzt die
-/// Datei. Rechnet wie die Vorschau: Original (optional auf die Lautheit des
-/// Ergebnisses gebracht) und Ergebnis linear gemischt, auf ±1 begrenzt.
-/// Liefert die Messung der Mischung.
-fn mix_dry(
-    prep: &PreparedFile,
-    wav: &Path,
+/// Kern der Dry/Wet-Mischung: liest `wet` (fertiges Ergebnis) und `dry` (Original)
+/// im Gleichschritt, mischt wie die Vorschau (Original optional auf die Lautheit
+/// des Ergebnisses gebracht, linear gemischt), schickt die Mischung durch den
+/// True-Peak-Limiter (wenn aktiv) und misst sie. Mit `sink` wird sie geschrieben.
+#[allow(clippy::too_many_arguments)]
+fn mix_core(
+    dry: &mut dyn AudioSource,
+    wet: &mut dyn AudioSource,
+    mut sink: Option<Box<dyn AudioSink>>,
     settings: &Settings,
     mix: &DryMix,
-    chunks: &BroadcastChunks,
+    lufs_in: Option<f64>,
     wet_lufs: Option<f64>,
     cancel: &CancelToken,
 ) -> Result<LoudnessStats> {
-    let original = prepare_input(&prep.input, cancel)?;
-    let mut dry = open(&original, settings)?;
-    let mut wet = tiu_audio_leveler_io::open_source(wav).map_err(audio_err(wav))?;
     let spec = wet.spec();
     let ch = spec.channels as usize;
-    let match_db = match (
-        mix.match_loudness,
-        prep.a.loudness.integrated_lufs,
-        wet_lufs,
-    ) {
+    let total = wet.total_frames();
+    let match_db = match (mix.match_loudness, lufs_in, wet_lufs) {
         (true, Some(i), Some(o)) => (o - i).clamp(-40.0, 40.0),
         _ => 0.0,
     };
     let g_dry = db_to_lin(match_db) as f32 * (1.0 - mix.wet);
     let g_wet = mix.wet;
-    let tmp = with_suffix(wav, ".mix");
-    let mut guard = PartialGuard {
-        paths: vec![tmp.clone()],
-        armed: true,
-    };
-    let mut sink = tiu_audio_leveler_io::create_sink_with_chunks(&tmp, spec, chunks)
-        .map_err(audio_err(wav))?;
-    let mut meter = control_meter(settings, &prep.a)?;
+    let mut limiter = settings
+        .limiter
+        .enabled
+        .then(|| TruePeakLimiter::new(ch, spec.sample_rate, limiter_params(settings)));
+    let mut skip = limiter.as_ref().map_or(0, |l| l.latency());
+    let mut meter = LoudnessMeter::new(ch, spec.sample_rate).map_err(analysis_err)?;
     let mut w = vec![Vec::new(); ch];
     let mut d = vec![Vec::new(); ch];
-    let mut pos = 0i64;
+    let mut lim = vec![Vec::new(); ch];
+    let mut emitted = 0u64;
+    // Schreibt/misst `n` Frames, die ersten `skip` (Latenz des Limiters) entfallen.
+    let mut emit =
+        |buf: &mut Vec<Vec<f32>>, n: usize, skip: &mut usize, done: u64| -> Result<u64> {
+            let s = (*skip).min(n);
+            *skip -= s;
+            let take = ((n - s) as u64).min(total - done) as usize;
+            if take == 0 {
+                return Ok(0);
+            }
+            for c in buf.iter_mut() {
+                c.drain(..s);
+            }
+            if let Some(k) = sink.as_mut() {
+                k.write(buf, take).map_err(audio_err(Path::new("")))?;
+            }
+            meter.add(buf, take).map_err(analysis_err)?;
+            Ok(take as u64)
+        };
     loop {
         if cancel.is_cancelled() {
             return Err(PipelineError::Cancelled);
         }
-        let n = wet.read(&mut w, BLOCK_FRAMES).map_err(audio_err(wav))?;
+        let n = wet
+            .read(&mut w, BLOCK_FRAMES)
+            .map_err(audio_err(Path::new("")))?;
         if n == 0 {
             break;
         }
@@ -1686,7 +1701,7 @@ fn mix_dry(
             let mut part = vec![Vec::new(); ch];
             let k = dry
                 .read(&mut part, n - got)
-                .map_err(audio_err(&prep.input))?;
+                .map_err(audio_err(Path::new("")))?;
             if k == 0 {
                 break;
             }
@@ -1702,17 +1717,96 @@ fn mix_dry(
         for c in 0..ch {
             d[c].resize(n, 0.0);
             for i in 0..n {
-                w[c][i] = (d[c][i] * g_dry + w[c][i] * g_wet).clamp(-1.0, 1.0);
+                w[c][i] = d[c][i] * g_dry + w[c][i] * g_wet;
             }
         }
-        sink.write(&w, n).map_err(audio_err(wav))?;
-        meter.add(&w, n, pos).map_err(analysis_err)?;
-        pos += n as i64;
+        match limiter.as_mut() {
+            Some(l) => {
+                l.process(&w, &mut lim, n);
+                emitted += emit(&mut lim, n, &mut skip, emitted)?;
+            }
+            None => {
+                for c in w.iter_mut() {
+                    c.iter_mut().for_each(|v| *v = v.clamp(-1.0, 1.0));
+                }
+                emitted += emit(&mut w, n, &mut skip, emitted)?;
+            }
+        }
     }
-    sink.finalize().map_err(audio_err(wav))?;
+    // Den Limiter leerspielen: Stille nachschieben, bis alle Frames heraus sind.
+    if let Some(l) = limiter.as_mut() {
+        let zeros = vec![vec![0.0f32; BLOCK_FRAMES]; ch];
+        while emitted < total {
+            l.process(&zeros, &mut lim, BLOCK_FRAMES);
+            emitted += emit(&mut lim, BLOCK_FRAMES, &mut skip, emitted)?;
+        }
+    }
+    if let Some(k) = sink {
+        k.finalize().map_err(audio_err(Path::new("")))?;
+    }
+    meter.stats().map_err(analysis_err)
+}
+
+/// Mischt das fertig gerenderte Ergebnis (`wav`) mit dem Original und ersetzt die
+/// Datei (siehe [`mix_core`]). Liefert die Messung der Mischung.
+fn mix_dry(
+    prep: &PreparedFile,
+    wav: &Path,
+    settings: &Settings,
+    mix: &DryMix,
+    chunks: &BroadcastChunks,
+    wet_lufs: Option<f64>,
+    cancel: &CancelToken,
+) -> Result<LoudnessStats> {
+    let original = prepare_input(&prep.input, cancel)?;
+    let mut dry = open(&original, settings)?;
+    let mut wetsrc = tiu_audio_leveler_io::open_source(wav).map_err(audio_err(wav))?;
+    let tmp = with_suffix(wav, ".mix");
+    let mut guard = PartialGuard {
+        paths: vec![tmp.clone()],
+        armed: true,
+    };
+    let sink = tiu_audio_leveler_io::create_sink_with_chunks(&tmp, wetsrc.spec(), chunks)
+        .map_err(audio_err(wav))?;
+    let stats = mix_core(
+        dry.as_mut(),
+        wetsrc.as_mut(),
+        Some(sink),
+        settings,
+        mix,
+        prep.a.loudness.integrated_lufs,
+        wet_lufs,
+        cancel,
+    )?;
     rename(&tmp, wav)?;
     guard.armed = false;
-    meter.stats().map_err(analysis_err)
+    Ok(stats)
+}
+
+/// Misst die Mischung aus Original (`input`) und fertigem Ergebnis (`wet`), so wie
+/// der Export sie schreibt (Pegelausgleich, Limiter). Für die Anzeige der Vorschau.
+pub fn measure_dry_mix(
+    input: &Path,
+    wet: &Path,
+    settings: &Settings,
+    mix: &DryMix,
+    lufs_in: Option<f64>,
+    lufs_wet: Option<f64>,
+    cancel: &CancelToken,
+) -> Result<LoudnessStats> {
+    let original = prepare_input(input, cancel)?;
+    let mut dry = open(&original, settings)?;
+    let mut wetsrc = tiu_audio_leveler_io::open_source(wet).map_err(audio_err(wet))?;
+    mix_core(
+        dry.as_mut(),
+        wetsrc.as_mut(),
+        None,
+        settings,
+        mix,
+        lufs_in,
+        lufs_wet,
+        cancel,
+    )
 }
 
 /// Fertig gerenderte Datei: Report und Ausgangsmessung (für den Album-Modus).

@@ -17,10 +17,14 @@ fn settings() -> Settings {
 }
 
 fn run(input: &Path, output: &Path, dry_mix: Option<DryMix>) -> FileReport {
+    run_with(input, output, dry_mix, &settings())
+}
+
+fn run_with(input: &Path, output: &Path, dry_mix: Option<DryMix>, s: &Settings) -> FileReport {
     process_file(
         input,
         output,
-        &settings(),
+        s,
         &JobOptions {
             dry_mix,
             ..JobOptions::default()
@@ -68,13 +72,17 @@ fn export_equals_the_blend_heard_in_the_preview() {
 
     // Mit Pegelausgleich: das Original wird um (Lautheit Ergebnis − Eingang) verstärkt.
     let p2 = dir.join("mix2.wav");
-    let r2 = run(
+    // (ohne Limiter, damit die Rechnung exakt aufgeht)
+    let mut no_limiter = settings();
+    no_limiter.limiter.enabled = false;
+    let r2 = run_with(
         &input,
         &p2,
         Some(DryMix {
             wet: 0.0,
             match_loudness: true,
         }),
+        &no_limiter,
     );
     let g = wet_report
         .loudness_out
@@ -93,4 +101,53 @@ fn export_equals_the_blend_heard_in_the_preview() {
     let lufs = r2.loudness_out.unwrap().integrated_lufs.unwrap();
     let want = wet_report.loudness_out.unwrap().integrated_lufs.unwrap();
     assert!((lufs - want).abs() < 0.3, "{lufs} gegen {want}");
+}
+
+/// Die Mischung läuft noch einmal durch den True-Peak-Limiter: Ein pegelangeglichenes
+/// Original darf die Obergrenze nicht überschreiten, und der Report misst die
+/// begrenzte Mischung.
+#[test]
+fn mix_goes_through_the_true_peak_limiter() {
+    let dir = temp_dir("dry-mix-limiter");
+    // Laute Spitzen im Original (−3 dBFS), leise Sprache sonst: Der Pegelausgleich hebt an.
+    let mut data = speechlike(48_000, 1, -30.0, 6.0, 4);
+    for i in (0..data[0].len()).step_by(24_000) {
+        data[0][i] = 0.7;
+    }
+    let input = dir.join("in.wav");
+    write_wav(&input, 48_000, SampleFormat::Float32, &data);
+    let s = settings();
+    let ceiling = s.limiter.ceiling(&s.output);
+    let out = dir.join("out.wav");
+    let r = run_with(
+        &input,
+        &out,
+        Some(DryMix {
+            wet: 0.3,
+            match_loudness: true,
+        }),
+        &s,
+    );
+    // Gegenprobe: ohne Limiter würde die Mischung über die Obergrenze gehen.
+    let mut off = settings();
+    off.limiter.enabled = false;
+    let r_off = run_with(
+        &input,
+        &dir.join("off.wav"),
+        Some(DryMix {
+            wet: 0.3,
+            match_loudness: true,
+        }),
+        &off,
+    );
+    let tp_off = r_off.loudness_out.unwrap().true_peak_dbtp.unwrap();
+    assert!(tp_off > ceiling + 0.5, "Testsignal zu leise: {tp_off}");
+    let tp = r.loudness_out.unwrap().true_peak_dbtp.unwrap();
+    assert!(
+        tp <= ceiling + 0.1,
+        "True Peak {tp} über Obergrenze {ceiling}"
+    );
+    let y = read_wav(&out).1;
+    assert_eq!(y[0].len(), data[0].len());
+    assert!(y[0].iter().all(|v| v.abs() <= 1.0));
 }

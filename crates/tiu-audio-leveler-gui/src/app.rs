@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use tiu_audio_leveler_cli::summary::{FileOutcome, JsonMeta, Status, annotate_preset, write_json};
 use tiu_audio_leveler_pipeline::{
     CancelToken, DryMix, LoudnessMode, Metadata, PARAM_GROUPS, PARAMS, PRESET_NAMES, ParamKind,
-    ParamSpec, Pass, ProgressSink, Settings, lookup, param, settings_table,
+    ParamSpec, Pass, ProgressSink, Settings, lookup, measure_dry_mix, param, settings_table,
 };
 use tiu_audio_leveler_playback::{Clip, Player, Source};
 
@@ -170,6 +170,22 @@ struct PreviewJob {
     result: Arc<Mutex<Option<Result<Preview, String>>>>,
 }
 
+/// Messung der Mischung (Original + Ergebnis, mit Limiter) wie im Export.
+struct MixMeasure {
+    wet: f32,
+    matched: bool,
+    lufs: Option<f64>,
+    true_peak: Option<f64>,
+}
+
+/// Laufende Messung der Mischung.
+struct MixJob {
+    wet: f32,
+    matched: bool,
+    cancel: CancelToken,
+    result: Arc<Mutex<Option<Result<MixMeasure, String>>>>,
+}
+
 struct Finished {
     outcome: Outcome,
     settings: Settings,
@@ -211,6 +227,8 @@ pub struct App {
     mix: Option<f32>,
     /// Aufgeklappte Einstellungsgruppe (Ziehharmonika).
     open_group: Option<&'static str>,
+    mix_measure: Option<MixMeasure>,
+    mix_job: Option<MixJob>,
     /// Fenstergröße schon an den Bildschirm angepasst?
     fitted: bool,
     /// Flaggen der Sprachumschaltung (beim ersten Frame geladen).
@@ -255,6 +273,8 @@ impl App {
             match_loudness: true,
             mix: None,
             open_group: None,
+            mix_measure: None,
+            mix_job: None,
             fitted: false,
             flags: None,
             logo: None,
@@ -377,6 +397,10 @@ impl App {
                         // gleich das Ergebnis hören, nicht das Original
                         self.player.set_source(Source::B);
                         self.mix = None;
+                        self.mix_measure = None;
+                        if let Some(j) = self.mix_job.take() {
+                            j.cancel.cancel();
+                        }
                     }
                     Err(e) => self.preview_error = Some(e),
                 }
@@ -1202,6 +1226,7 @@ impl App {
                 .monospace(),
             );
         });
+        let mut mix_dragging = false;
         ui.horizontal(|ui| {
             ui.label(l.t("Mix", "Mix"));
             // doppelt so breit wie der egui-Standard (100)
@@ -1222,6 +1247,7 @@ impl App {
             if r.changed() {
                 self.mix = Some(w);
             }
+            mix_dragging = r.dragged();
             ui.label(
                 egui::RichText::new(match self.mix {
                     Some(w) => format!(
@@ -1263,6 +1289,86 @@ impl App {
             ))
             .weak(),
         );
+        // Messwerte der Mischung: genau das, was der Export schreibt.
+        let want = self
+            .mix
+            .filter(|w| *w < 1.0)
+            .map(|w| (w, self.match_loudness));
+        let done = self
+            .mix_job
+            .as_ref()
+            .and_then(|j| j.result.lock().expect("Mutex").take());
+        if let Some(r) = done {
+            self.mix_job = None;
+            self.mix_measure = r.ok();
+        }
+        if let (Some((w, m)), false) = (want, mix_dragging) {
+            let have = self
+                .mix_measure
+                .as_ref()
+                .is_some_and(|x| x.wet == w && x.matched == m);
+            let running = self
+                .mix_job
+                .as_ref()
+                .is_some_and(|j| j.wet == w && j.matched == m);
+            if !have && !running {
+                if let Some(j) = self.mix_job.take() {
+                    j.cancel.cancel();
+                }
+                let cancel = CancelToken::new();
+                let result = Arc::new(Mutex::new(None));
+                let (input, wet_file, settings, keep) = (
+                    p.input.clone(),
+                    p.output.path().to_path_buf(),
+                    p.settings.clone(),
+                    p.output.clone(),
+                );
+                let (lufs_in, lufs_out) = (p.lufs_in, p.lufs_out);
+                {
+                    let (cancel, result, ctx) = (cancel.clone(), result.clone(), ctx.clone());
+                    std::thread::spawn(move || {
+                        let mix = DryMix {
+                            wet: w,
+                            match_loudness: m,
+                        };
+                        let r = measure_dry_mix(
+                            &input, &wet_file, &settings, &mix, lufs_in, lufs_out, &cancel,
+                        )
+                        .map(|st| MixMeasure {
+                            wet: w,
+                            matched: m,
+                            lufs: st.integrated_lufs,
+                            true_peak: st.true_peak_dbtp,
+                        })
+                        .map_err(|e| e.to_string());
+                        drop(keep);
+                        *result.lock().expect("Mutex") = Some(r);
+                        ctx.request_repaint();
+                    });
+                }
+                self.mix_job = Some(MixJob {
+                    wet: w,
+                    matched: m,
+                    cancel,
+                    result,
+                });
+            }
+            if self.mix_job.is_some() {
+                ctx.request_repaint_after(Duration::from_millis(100));
+            }
+        }
+        if let Some((w, m)) = want {
+            let text = match &self.mix_measure {
+                Some(x) if x.wet == w && x.matched == m => format!(
+                    "{} {} LUFS · True Peak {} dBTP",
+                    l.t("Mix (wie Export):", "Mix (as exported):"),
+                    lufs(x.lufs),
+                    lufs(x.true_peak)
+                ),
+                _ => l.t("Mix: wird gemessen …", "Mix: measuring …").to_string(),
+            };
+            ui.label(egui::RichText::new(text).weak());
+        }
         // Ausschnitt; beim Abspielen der Abspielmarke folgen
         let dur = p.duration;
         let mut view = wave::clamp_view(self.view.unwrap_or((0.0, dur)), dur);

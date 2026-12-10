@@ -28,8 +28,8 @@ mod sync;
 
 pub use batch::run_batch;
 pub use job::{
-    AlbumOutcome, DryMix, JobOptions, analyze_file, learn_profile, process_album, process_file,
-    resolve_output_spec,
+    AlbumOutcome, DryMix, JobOptions, analyze_file, learn_profile, measure_dry_mix, process_album,
+    process_file, resolve_output_spec,
 };
 pub use noise::{load_profile, save_profile};
 pub use params::{PARAM_GROUPS, PARAMS, ParamKind, ParamSpec, lookup, param, settings_table};
