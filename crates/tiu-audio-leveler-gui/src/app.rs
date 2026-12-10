@@ -1192,6 +1192,8 @@ impl App {
         });
         ui.horizontal(|ui| {
             ui.label(l.t("Mix", "Mix"));
+            // doppelt so breit wie der egui-Standard (100)
+            ui.spacing_mut().slider_width = 200.0;
             let mut w = self
                 .mix
                 .unwrap_or(if self.player.source() == Source::B { 1.0 } else { 0.0 });
