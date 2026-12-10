@@ -207,6 +207,8 @@ pub struct App {
     player: Player,
     /// Original beim Abhören auf die Lautheit des Ergebnisses bringen.
     match_loudness: bool,
+    /// Mischung Original (0) … Bearbeitet (1); `None`: A/B-Umschalter.
+    mix: Option<f32>,
     /// Fenstergröße schon an den Bildschirm angepasst?
     fitted: bool,
     /// Flaggen der Sprachumschaltung (beim ersten Frame geladen).
@@ -249,6 +251,7 @@ impl App {
             view: None,
             player: Player::default(),
             match_loudness: true,
+            mix: None,
             fitted: false,
             flags: None,
             logo: None,
@@ -370,6 +373,7 @@ impl App {
                         self.player.set_clip(Some(c));
                         // gleich das Ergebnis hören, nicht das Original
                         self.player.set_source(Source::B);
+                        self.mix = None;
                     }
                     Err(e) => self.preview_error = Some(e),
                 }
@@ -1125,6 +1129,7 @@ impl App {
         let match_db = p.match_gain_db();
         self.player
             .set_gain_db(if self.match_loudness { match_db } else { 0.0 }, 0.0);
+        self.player.set_mix(self.mix);
         let playing = self.player.is_playing();
         let mut toggle = false;
         ui.horizontal_wrapped(|ui| {
@@ -1140,18 +1145,38 @@ impl App {
                     "Space: start/stop · click the waveform to set the position",
                 ))
                 .clicked();
-            let mut src = self.player.source();
-            ui.selectable_value(&mut src, Source::A, l.t("A  Original", "A  Original"))
+            let cur = self.player.source();
+            let mixing = self.mix.is_some();
+            let mut src = None;
+            if ui
+                .selectable_label(
+                    !mixing && cur == Source::A,
+                    l.t("A  Original", "A  Original"),
+                )
                 .on_hover_text(l.t(
                     "Taste A: unbearbeitetes Original",
                     "Key A: unprocessed original",
-                ));
-            ui.selectable_value(&mut src, Source::B, l.t("B  Bearbeitet", "B  Processed"))
+                ))
+                .clicked()
+            {
+                src = Some(Source::A);
+            }
+            if ui
+                .selectable_label(
+                    !mixing && cur == Source::B,
+                    l.t("B  Bearbeitet", "B  Processed"),
+                )
                 .on_hover_text(l.t(
                     "Taste B: Ergebnis mit den Einstellungen dieser Vorschau",
                     "Key B: result with the settings of this preview",
-                ));
-            if src != self.player.source() {
+                ))
+                .clicked()
+            {
+                src = Some(Source::B);
+            }
+            if let Some(src) = src {
+                self.mix = None;
+                self.player.set_mix(None);
                 self.player.set_source(src);
             }
             let t = self.player.position();
@@ -1163,6 +1188,38 @@ impl App {
                     wave::clock(p.duration)
                 ))
                 .monospace(),
+            );
+        });
+        ui.horizontal(|ui| {
+            ui.label(l.t("Mix", "Mix"));
+            let mut w = self
+                .mix
+                .unwrap_or(if self.player.source() == Source::B { 1.0 } else { 0.0 });
+            let r = ui
+                .add(
+                    egui::Slider::new(&mut w, 0.0..=1.0)
+                        .show_value(false)
+                        .custom_formatter(|v, _| format!("{:.0} %", v * 100.0)),
+                )
+                .on_hover_text(l.t(
+                    "Regelt stufenlos zwischen Original (links) und Bearbeitet (rechts), wie ein Dry/Wet-Regler. Mit „Original auf gleiche Lautheit bringen“ ist das Original pegelkompensiert.",
+                    "Fades smoothly between original (left) and processed (right), like a dry/wet control. With “Match the original's loudness” the original is level-compensated.",
+                ));
+            if r.changed() {
+                self.mix = Some(w);
+            }
+            ui.label(
+                egui::RichText::new(match self.mix {
+                    Some(w) => format!(
+                        "{:.0} % {} · {:.0} % {}",
+                        (1.0 - w) * 100.0,
+                        l.t("Original", "original"),
+                        w * 100.0,
+                        l.t("Bearbeitet", "processed")
+                    ),
+                    None => l.t("A/B-Umschalter aktiv", "A/B switch active").to_string(),
+                })
+                .weak(),
             );
         });
         ui.checkbox(
@@ -1206,9 +1263,10 @@ impl App {
             l,
             p,
             view,
-            match self.player.source() {
-                Source::A => 0,
-                Source::B => 1,
+            match (self.mix, self.player.source()) {
+                (Some(w), _) => usize::from(w >= 0.5),
+                (None, Source::A) => 0,
+                (None, Source::B) => 1,
             },
             self.player.has_clip().then_some(pos),
         );
@@ -1636,11 +1694,11 @@ impl eframe::App for App {
             if space {
                 self.toggle_play();
             }
-            if a {
-                self.player.set_source(Source::A);
-            }
-            if b {
-                self.player.set_source(Source::B);
+            if a || b {
+                self.mix = None;
+                self.player.set_mix(None);
+                self.player
+                    .set_source(if a { Source::A } else { Source::B });
             }
         }
         let dropped: Vec<PathBuf> = ctx.input(|i| {
