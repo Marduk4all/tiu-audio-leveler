@@ -28,7 +28,7 @@ mod sync;
 
 pub use batch::run_batch;
 pub use job::{
-    AlbumOutcome, JobOptions, analyze_file, learn_profile, process_album, process_file,
+    AlbumOutcome, DryMix, JobOptions, analyze_file, learn_profile, process_album, process_file,
     resolve_output_spec,
 };
 pub use noise::{load_profile, save_profile};

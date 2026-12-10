@@ -53,6 +53,16 @@ const CLIP_RUN: u32 = 3;
 const MINSTAT_WINDOW_S: f64 = 2.5;
 const MINSTAT_MAX_SNAPSHOTS: f64 = 1000.0;
 
+/// Mischung aus dem fertigen Ergebnis und dem unbearbeiteten Original (Dry/Wet),
+/// wie die Vorschau der Oberfläche sie abspielt.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DryMix {
+    /// Anteil des Ergebnisses (0 = nur Original, 1 = nur Ergebnis).
+    pub wet: f32,
+    /// Original vor dem Mischen auf die Lautheit des Ergebnisses bringen.
+    pub match_loudness: bool,
+}
+
 /// Optionen, die nicht Teil eines Presets sind (pro Aufruf).
 #[derive(Debug, Clone, Default)]
 pub struct JobOptions {
@@ -66,6 +76,8 @@ pub struct JobOptions {
     pub metadata: Metadata,
     /// Metadaten der Eingabe nicht übernehmen.
     pub drop_input_metadata: bool,
+    /// Ergebnis mit dem Original mischen (nach allen Stufen, wie in der Vorschau).
+    pub dry_mix: Option<DryMix>,
 }
 
 pub(crate) struct InputAnalysis {
@@ -1621,6 +1633,88 @@ fn render_pass(
     })
 }
 
+/// Mischt das fertig gerenderte Ergebnis (`wav`) mit dem Original und ersetzt die
+/// Datei. Rechnet wie die Vorschau: Original (optional auf die Lautheit des
+/// Ergebnisses gebracht) und Ergebnis linear gemischt, auf ±1 begrenzt.
+/// Liefert die Messung der Mischung.
+fn mix_dry(
+    prep: &PreparedFile,
+    wav: &Path,
+    settings: &Settings,
+    mix: &DryMix,
+    chunks: &BroadcastChunks,
+    wet_lufs: Option<f64>,
+    cancel: &CancelToken,
+) -> Result<LoudnessStats> {
+    let original = prepare_input(&prep.input, cancel)?;
+    let mut dry = open(&original, settings)?;
+    let mut wet = tiu_audio_leveler_io::open_source(wav).map_err(audio_err(wav))?;
+    let spec = wet.spec();
+    let ch = spec.channels as usize;
+    let match_db = match (
+        mix.match_loudness,
+        prep.a.loudness.integrated_lufs,
+        wet_lufs,
+    ) {
+        (true, Some(i), Some(o)) => (o - i).clamp(-40.0, 40.0),
+        _ => 0.0,
+    };
+    let g_dry = db_to_lin(match_db) as f32 * (1.0 - mix.wet);
+    let g_wet = mix.wet;
+    let tmp = with_suffix(wav, ".mix");
+    let mut guard = PartialGuard {
+        paths: vec![tmp.clone()],
+        armed: true,
+    };
+    let mut sink = tiu_audio_leveler_io::create_sink_with_chunks(&tmp, spec, chunks)
+        .map_err(audio_err(wav))?;
+    let mut meter = control_meter(settings, &prep.a)?;
+    let mut w = vec![Vec::new(); ch];
+    let mut d = vec![Vec::new(); ch];
+    let mut pos = 0i64;
+    loop {
+        if cancel.is_cancelled() {
+            return Err(PipelineError::Cancelled);
+        }
+        let n = wet.read(&mut w, BLOCK_FRAMES).map_err(audio_err(wav))?;
+        if n == 0 {
+            break;
+        }
+        // Das Original liefert dieselbe Frame-Zahl; fehlende Frames sind Stille.
+        let mut got = 0;
+        while got < n {
+            let mut part = vec![Vec::new(); ch];
+            let k = dry
+                .read(&mut part, n - got)
+                .map_err(audio_err(&prep.input))?;
+            if k == 0 {
+                break;
+            }
+            if got == 0 {
+                d = part;
+            } else {
+                for (dc, pc) in d.iter_mut().zip(&part) {
+                    dc.extend_from_slice(&pc[..k]);
+                }
+            }
+            got += k;
+        }
+        for c in 0..ch {
+            d[c].resize(n, 0.0);
+            for i in 0..n {
+                w[c][i] = (d[c][i] * g_dry + w[c][i] * g_wet).clamp(-1.0, 1.0);
+            }
+        }
+        sink.write(&w, n).map_err(audio_err(wav))?;
+        meter.add(&w, n, pos).map_err(analysis_err)?;
+        pos += n as i64;
+    }
+    sink.finalize().map_err(audio_err(wav))?;
+    rename(&tmp, wav)?;
+    guard.armed = false;
+    meter.stats().map_err(analysis_err)
+}
+
 /// Fertig gerenderte Datei: Report und Ausgangsmessung (für den Album-Modus).
 struct RenderedFile {
     report: FileReport,
@@ -1714,6 +1808,10 @@ fn render(
         }
     }
     let correction = corr.correction(gain_db);
+    if let Some(m) = opts.dry_mix.filter(|m| m.wet < 1.0) {
+        let wet_lufs = loudness_out.integrated_lufs;
+        loudness_out = mix_dry(prep, &wav, settings, &m, &chunks, wet_lufs, cancel)?;
+    }
     // Lautheitsfelder von bext (ab Version 2) beschreiben das Signal: neu setzen.
     let mut bext_updated = false;
     if !chunks.is_empty() && chunks.get(b"bext").is_some() {

@@ -84,6 +84,7 @@ fn request(inputs: Vec<std::path::PathBuf>, s: Settings, label: &str) -> Request
         preset_label: label.into(),
         jobs: 2,
         metadata: Default::default(),
+        dry_mix: None,
     }
 }
 

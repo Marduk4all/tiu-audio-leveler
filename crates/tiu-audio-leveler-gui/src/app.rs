@@ -13,8 +13,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tiu_audio_leveler_cli::summary::{FileOutcome, JsonMeta, Status, annotate_preset, write_json};
 use tiu_audio_leveler_pipeline::{
-    CancelToken, LoudnessMode, Metadata, PARAM_GROUPS, PARAMS, PRESET_NAMES, ParamKind, ParamSpec,
-    Pass, ProgressSink, Settings, lookup, param, settings_table,
+    CancelToken, DryMix, LoudnessMode, Metadata, PARAM_GROUPS, PARAMS, PRESET_NAMES, ParamKind,
+    ParamSpec, Pass, ProgressSink, Settings, lookup, param, settings_table,
 };
 use tiu_audio_leveler_playback::{Clip, Player, Source};
 
@@ -401,6 +401,10 @@ impl App {
             preset_label: self.preset_label.clone(),
             jobs: self.jobs,
             metadata: self.metadata.clone(),
+            dry_mix: self.mix.map(|wet| DryMix {
+                wet,
+                match_loudness: self.match_loudness,
+            }),
         }
     }
 
@@ -1218,7 +1222,7 @@ impl App {
                         l.t("Original", "original"),
                         w * 100.0,
                         l.t("Bearbeitet", "processed")
-                    ),
+                    ) + &format!(" · {}", l.t("wird so exportiert", "exported like this")),
                     None => l.t("A/B-Umschalter aktiv", "A/B switch active").to_string(),
                 })
                 .weak(),

@@ -330,6 +330,7 @@ fn cmd_process(a: ProcessArgs, quiet: bool) -> Result<u8> {
         export_delta: a.export_delta,
         metadata: metadata_from(a.meta.as_slice(), a.cover.as_deref())?,
         drop_input_metadata: a.no_metadata,
+        dry_mix: None,
     };
 
     let files = collect_inputs(&a.inputs, a.recursive)?;
