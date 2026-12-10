@@ -48,7 +48,7 @@
     "applicationSubCategory": "Audio editing",
     "isRelatedTo": { "@type": "SoftwareApplication", "name": "TIU Audio Ducker", "url": "https://marduk4all.github.io/tiu-audio-ducker/" },
     "operatingSystem": "macOS, Windows, Linux",
-    "softwareVersion": "0.4.0",
+    "softwareVersion": "0.5.0",
     "license": "https://github.com/Marduk4all/tiu-audio-leveler#license",
     "isAccessibleForFree": true,
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -60,12 +60,14 @@
     "inLanguage": ["en", "de"],
     "featureList": [
       "Adaptive speech leveler",
-      "Automatic noise reduction",
+      "AI noise reduction (DeepFilterNet3, offline)",
       "Handling-noise and knock removal",
       "Loudness normalization to LUFS targets (EBU R128, ITU-R BS.1770-4)",
       "True-peak limiter",
       "Batch processing of audio files (WAV, MP3, M4A, FLAC, Opus)",
       "Mains hum removal",
+      "De-esser",
+      "Dry/wet mix between original and result",
       "Sync check against the original",
       "A/B preview with waveform",
       "Desktop app and command line"
@@ -139,7 +141,7 @@
   <div class="row">
     <div class="head">
       <h2 id="h-core">One recording, four presets</h2><p>Choose a preset, look at the waveform and listen. The position stays when you switch.</p>
-      <ol class="legend"><li><strong>Clean</strong>High-pass and noise reduction. The noise profile comes from the quietest pauses.</li><li><strong>Level</strong>The leveler evens out speakers and phrases. Gain changes happen in the pauses.</li><li><strong>Finish</strong>Loudness normalization and a true-peak limiter hit the target.</li></ol>
+      <ol class="legend"><li><strong>Clean</strong>AI noise reduction removes constant and changing noise, then hum filter and high-pass.</li><li><strong>Level</strong>The leveler evens out speakers and phrases. Gain changes happen in the pauses.</li><li><strong>Finish</strong>Loudness normalization and a true-peak limiter hit the target.</li></ol>
     </div>
     <div class="body">
       <div class="pick prof" role="group" aria-label="Choose a preset"><button type="button" data-prof="in" aria-pressed="false">original</button><button type="button" data-prof="podcast-stereo" aria-pressed="true">podcast-stereo</button><button type="button" data-prof="podcast-kraeftig" aria-pressed="false">podcast-kraeftig</button><button type="button" data-prof="podcast-mono" aria-pressed="false">podcast-mono</button><button type="button" data-prof="ebu-r128" aria-pressed="false">ebu-r128</button></div>

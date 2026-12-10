@@ -66,14 +66,14 @@ Es gibt das Programm als **Desktop-App** (macOS, Windows, Linux) und als **Komma
 | | |
 |---|---|
 | **Adaptiver Leveler** | Gleicht unterschiedlich laute Sprecher und Phrasen an. Die Wechsel liegen in den Pausen, Pausen werden nicht angehoben. Die Stärke reicht bis 130 % (Überkorrektur) für große Abstandswechsel zum Mikrofon. |
-| **Rauschreduktion** | Spektrale Rauschreduktion mit einem Rauschprofil, das automatisch in den ruhigsten Pausen jeder Datei gefunden oder einmal aus einer Raumton-Aufnahme gelernt wird. Optional KI-Rauschminderung (DeepFilterNet3, fest eingebaut, offline), die auch Tastatur- und Klickgeräusche entfernt. |
+| **Rauschreduktion** | Alternativ das schnellere spektrale Verfahren (`--spectral`) mit einem Rauschprofil, das automatisch in den ruhigsten Pausen jeder Datei gefunden oder einmal aus einer Raumton-Aufnahme gelernt wird. **Standard ist die KI-Rauschminderung** (DeepFilterNet3, fest eingebaut, offline), die auch Tastatur- und Klickgeräusche und wechselndes Rauschen entfernt; Stärke 6–100 dB (Standard 60). |
 | **Griffgeräusche entfernen** | Erkennt tieffrequente Knackser und Griffgeräusche am Mikrofon, senkt sie ab und verhindert, dass der Leveler sie anhebt. |
 | **Kompressor** | Fängt kurze laute Momente wie Lachen und Ausrufe sanft ab. |
 | **Pausen-Absenkung** (optional) | Senkt Pausen auf einen Zielpegel ab, für einen dichten „Radio“-Klang. |
 | **Lautheitsnormalisierung** | Integrierte Lautheit nach ITU-R BS.1770-4 / EBU R128, pro Datei oder als Album mit gemeinsamem Gain. |
 | **True-Peak-Limiter** | 8-faches Oversampling, Standard −1 dBTP, sicher für MP3/AAC. |
 | **Hochpass** | Entfernt Rumpeln und Trittschall. |
-| **Vorschau mit A/B-Vergleich** | Eine Datei mit den aktuellen Einstellungen rechnen, Original und Ergebnis als Wellenform sehen (zoomen, scrollen) und beim Abhören umschalten, wahlweise bei gleicher Lautheit. |
+| **Vorschau mit A/B-Vergleich** | Eine Datei mit den aktuellen Einstellungen rechnen, Original und Ergebnis als Wellenform sehen (zoomen, scrollen) und beim Abhören umschalten, wahlweise bei gleicher Lautheit. Ein Mix-Regler mischt Original und Ergebnis wie ein Dry/Wet-Regler; der Export enthält genau diese Mischung. |
 | **Presets** | `podcast-stereo`, `podcast-mono`, `podcast-kraeftig`, `ebu-r128`, dazu eigene TOML-Presets, die App und Kommandozeile gemeinsam nutzen. |
 | **Reports** | Tabelle in der Konsole und JSON-Report (mit Schema) mit Lautheit, True Peak, LRA, Rauschpegel und Gain-Änderungen je Datei. |
 | **Sicher** | Verändert nie die Originale, schreibt keine halbfertigen Dateien, liefert bei gleicher Eingabe byte-identische Ergebnisse und verarbeitet auch stundenlange Dateien mit nahezu konstantem Speicherbedarf. |
@@ -82,7 +82,7 @@ Es gibt das Programm als **Desktop-App** (macOS, Windows, Linux) und als **Komma
 | **Brummfilter** | Erkennt 50/60-Hz-Netzbrummen und entfernt es mit schmalen Filtern, nur wenn Brummen gefunden wird. Optional alle Obertöne bis 1 kHz; keine Einschwing- oder Ausklang-Artefakte an den Dateirändern. |
 | **Synchronitätsprüfung** | Nach jedem Export wird das Ergebnis samplegenau gegen das Original gemessen. Versatz oder Drift lösen eine Warnung aus; das Ergebnis steht auch im JSON-Report. |
 
-**Verarbeitungskette:** Brummfilter → Hochpass → Rauschreduktion + Knackser-Absenkung → Leveler (+ Pausen-Absenkung) → Kompressor → De-Esser (optional) → Lautheitsnormalisierung → True-Peak-Limiter.
+**Verarbeitungskette:** KI-Rauschminderung (oder spektrale Rauschreduktion + Knackser-Absenkung) → Brummfilter → Hochpass → Leveler (+ Pausen-Absenkung) → Kompressor → De-Esser (optional) → Lautheitsnormalisierung → True-Peak-Limiter.
 
 ### Lautheitsziele im Überblick
 
@@ -200,7 +200,7 @@ scripts/macos-app.sh        # nur macOS: erzeugt target/release/TIU Audio Levele
 
 Die Programme liegen danach in `target/release/` (`tiu-audio-leveler`, `tiu-audio-leveler-gui`).
 
-Ein Release entsteht durch ein Tag (`git tag v0.4.0 && git push origin v0.4.0`). Der Workflow baut macOS (Universal), Windows und Linux, prüft die Programme und veröffentlicht sie mit `SHA256SUMS.txt`. Die Versionshinweise kommen aus `docs/releases/<tag>.md`.
+Ein Release entsteht durch ein Tag (`git tag v0.5.0 && git push origin v0.5.0`). Der Workflow baut macOS (Universal), Windows und Linux, prüft die Programme und veröffentlicht sie mit `SHA256SUMS.txt`. Die Versionshinweise kommen aus `docs/releases/<tag>.md`.
 
 ## Entwicklung
 

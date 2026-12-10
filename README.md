@@ -66,14 +66,14 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 | | |
 |---|---|
 | **Adaptive leveler** | Evens out speakers and phrases of different loudness. Gain changes happen in pauses, and pauses are not raised. The strength can be set up to 130 % (overcorrection) for large changes in microphone distance. |
-| **Noise reduction** | Spectral noise reduction with a noise profile found automatically in the quietest pauses of each file, or learned once from a room-tone recording. Optionally AI noise reduction (DeepFilterNet3, built in, offline) that also removes keyboard and click noises. |
+| **Noise reduction** | AI noise reduction (DeepFilterNet3, built in, offline) is the default: it also removes keyboard and click noises and noise that changes over time. Strength 6–100 dB (default 60). Alternatively the faster spectral method (`--spectral`) with a noise profile found automatically in the quietest pauses of each file, or learned once from a room-tone recording. |
 | **Handling-noise removal** | Detects low-frequency knocks and microphone handling noise, lowers them, and keeps the leveler from boosting them. |
 | **Compressor** | Gently catches short loud moments such as laughter and exclamations. |
 | **Pause gate** (optional) | Lowers pauses to a target level for a tight, "radio" sound. |
 | **Loudness normalization** | ITU-R BS.1770-4 / EBU R128 integrated loudness, per file or as an album with one shared gain. |
 | **True-peak limiter** | 8× oversampling, default −1 dBTP, safe for MP3/AAC encoding. |
 | **High-pass filter** | Removes rumble and footstep noise. |
-| **Preview with A/B listening** | Process one file with the current settings, see original and result as waveforms (zoom, scroll) and switch between them while listening, optionally at matched loudness. |
+| **Preview with A/B listening** | Process one file with the current settings, see original and result as waveforms (zoom, scroll) and switch between them while listening, optionally at matched loudness. A mix slider blends original and result like a dry/wet control, and the export contains exactly that mix. |
 | **Presets** | `podcast-stereo`, `podcast-mono`, `podcast-kraeftig` (punchy), `ebu-r128`, plus your own TOML presets that the app and the command line share. |
 | **Reports** | Console table and JSON report (with schema) with loudness, true peak, LRA, noise level and gain changes per file. |
 | **Safe** | Never modifies originals, writes no half-finished files, gives byte-identical results for the same input, and handles files several hours long with nearly constant memory use. |
@@ -82,7 +82,7 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 | **Hum removal** | Detects 50/60 Hz mains hum and removes it with narrow filters, only when hum is found. Optionally all harmonics up to 1 kHz; no start-up or ring-out artifacts at the file edges. |
 | **Sync check** | After every export the result is measured against the original (sample-accurate). Offset or drift triggers a warning; the result is also in the JSON report. |
 
-**Processing chain:** hum removal → high-pass → noise reduction + handling-noise reduction → leveler (+ pause gate) → compressor → de-esser (optional) → loudness normalization → true-peak limiter.
+**Processing chain:** AI noise reduction (or spectral noise reduction + handling-noise reduction) → hum removal → high-pass → leveler (+ pause gate) → compressor → de-esser (optional) → loudness normalization → true-peak limiter.
 
 ### Loudness targets at a glance
 
@@ -200,7 +200,7 @@ scripts/macos-app.sh        # macOS only: creates target/release/TIU Audio Level
 
 The binaries are then in `target/release/` (`tiu-audio-leveler`, `tiu-audio-leveler-gui`).
 
-To create a release, push a tag (`git tag v0.4.0 && git push origin v0.4.0`). The workflow builds macOS (universal), Windows and Linux, checks the binaries and publishes them together with `SHA256SUMS.txt`. Release notes are taken from `docs/releases/<tag>.md`.
+To create a release, push a tag (`git tag v0.5.0 && git push origin v0.5.0`). The workflow builds macOS (universal), Windows and Linux, checks the binaries and publishes them together with `SHA256SUMS.txt`. Release notes are taken from `docs/releases/<tag>.md`.
 
 ## Development
 
