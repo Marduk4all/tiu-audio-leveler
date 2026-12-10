@@ -50,7 +50,8 @@ pub(crate) fn ai_denoise(
     let mut up = convert.then(|| Resampler::new(rate, MODEL_RATE, ch));
     let mut down = convert.then(|| Resampler::new(MODEL_RATE, rate, ch));
     let reduction = settings.denoise.ai_reduction_db;
-    let mut ai = AiDenoiser::new(ch, reduction as f32).map_err(ai_err)?;
+    let mut ai =
+        AiDenoiser::new(ch, reduction as f32, settings.denoise.ai_mode.into()).map_err(ai_err)?;
 
     let path = temp_file_path("ai");
     let mut guard = TempGuard(Some(path.clone()));

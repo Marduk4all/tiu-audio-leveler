@@ -65,7 +65,7 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 
 | | |
 |---|---|
-| **Adaptive leveler** | Evens out speakers and phrases of different loudness. Gain changes happen in pauses, and pauses are not raised. The strength can be set up to 130 % (overcorrection) for large changes in microphone distance. |
+| **Adaptive leveler** | Evens out speakers and phrases of different loudness. Gain changes happen in pauses, and pauses are not raised. The strength defaults to 100 % (speakers equally loud) and can be set up to 130 % (overcorrection, used by the `podcast-kraeftig` preset) for large changes in microphone distance. |
 | **Noise reduction** | AI noise reduction (DeepFilterNet3, built in, offline) is the default: it also removes keyboard and click noises and noise that changes over time. Strength 6–100 dB (default 60). Alternatively the faster spectral method (`--spectral`) with a noise profile found automatically in the quietest pauses of each file, or learned once from a room-tone recording. |
 | **Handling-noise removal** | Detects low-frequency knocks and microphone handling noise, lowers them, and keeps the leveler from boosting them. |
 | **Compressor** | Gently catches short loud moments such as laughter and exclamations. |
@@ -74,7 +74,7 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 | **True-peak limiter** | 8× oversampling, default −1 dBTP, safe for MP3/AAC encoding. |
 | **High-pass filter** | Removes rumble and footstep noise. |
 | **Preview with A/B listening** | Process one file with the current settings, see original and result as waveforms (zoom, scroll) and switch between them while listening, optionally at matched loudness. A mix slider blends original and result like a dry/wet control, and the export contains exactly that mix. |
-| **Presets** | `podcast-stereo`, `podcast-mono`, `podcast-kraeftig` (punchy), `ebu-r128`, plus your own TOML presets that the app and the command line share. |
+| **Presets** | `podcast-stereo`, `podcast-mono`, `podcast-kraeftig` (punchy), `ebu-r128`, `ki-rauschminderung` (AI noise reduction only, no leveling), plus your own TOML presets that the app and the command line share. |
 | **Reports** | Console table and JSON report (with schema) with loudness, true peak, LRA, noise level and gain changes per file. |
 | **Safe** | Never modifies originals, writes no half-finished files, gives byte-identical results for the same input, and handles files several hours long with nearly constant memory use. |
 | **Formats** | Input: WAV/RF64, MP3, M4A/AAC/ALAC, FLAC, OGG Vorbis, Opus, AIFF. Output: WAV, FLAC, MP3, Opus built in; AAC (M4A) needs an installed `ffmpeg`. |

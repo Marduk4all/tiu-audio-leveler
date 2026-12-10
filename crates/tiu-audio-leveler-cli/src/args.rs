@@ -1,6 +1,8 @@
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
-use tiu_audio_leveler_pipeline::{BitDepth, GainRuleSetting, LoudnessMeasure, LoudnessMode};
+use tiu_audio_leveler_pipeline::{
+    AiMode, BitDepth, GainRuleSetting, LoudnessMeasure, LoudnessMode,
+};
 
 #[derive(Parser)]
 #[command(
@@ -66,8 +68,9 @@ pub struct ProcessArgs {
     /// Ausgabeordner (wird bei Bedarf angelegt)
     #[arg(short = 'o', long = "output-dir")]
     pub output_dir: PathBuf,
-    /// Preset: podcast-stereo (natürlich, Default), podcast-kraeftig (Pausen fast still, dichter), podcast-mono,
-    /// ebu-r128 oder Pfad zu einer .toml-Datei (siehe `tiu-audio-leveler preset list`)
+    /// Preset: podcast-stereo (natürlich, Default), podcast-kraeftig (Pausen fast still, dichter, Leveler 130 %),
+    /// podcast-mono, ebu-r128, ki-rauschminderung (nur KI-Rauschminderung, kein Leveling) oder Pfad zu
+    /// einer .toml-Datei (siehe `tiu-audio-leveler preset list`)
     #[arg(long, default_value = "podcast-stereo")]
     pub preset: String,
     /// Einzelne Einstellung überschreiben, z. B. --set denoise.reduction_db=15 (mehrfach möglich)
@@ -179,13 +182,18 @@ pub struct ProcessArgs {
     /// Stärkste Absenkung der KI in dB, 6–100 (Default 60, 100 = unbegrenzt); kleiner klingt natürlicher
     #[arg(long, value_name = "DB", conflicts_with = "spectral")]
     pub ai_reduction_db: Option<f64>,
+    /// Umschaltverhalten der KI: smooth (Default, nie „nichts tun“), auto (Modell entscheidet),
+    /// full (immer volle Verarbeitung, auch in Pausen), gain-only (immer nur Gain-Stufe).
+    /// Hilft, wenn die KI abgehackt klingt
+    #[arg(long, value_enum, value_name = "MODUS", conflicts_with = "spectral")]
+    pub ai_mode: Option<AiModeArg>,
     /// Gain-Regel der Rauschreduktion
     #[arg(long, value_enum)]
     pub gain_rule: Option<GainRuleArg>,
     /// Keinen Leveler (Angleichen unterschiedlich lauter Sprecher)
     #[arg(long)]
     pub no_leveler: bool,
-    /// Leveler in Prozent, 0–130 (Default 130): gleicht leise und laute Sprecher an. 100 = gleich
+    /// Leveler in Prozent, 0–130 (Default 100, Preset podcast-kraeftig 130): gleicht leise und laute Sprecher an. 100 = gleich
     /// laut, 0 = Unterschiede bleiben, über 100 = überkorrigieren. Höher klingt gleichmäßiger,
     /// aber weniger lebendig
     #[arg(long, value_name = "PROZENT")]
@@ -277,6 +285,29 @@ impl From<GainRuleArg> for GainRuleSetting {
         match g {
             GainRuleArg::WienerDd => GainRuleSetting::WienerDd,
             GainRuleArg::Subtract => GainRuleSetting::Subtract,
+        }
+    }
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub enum AiModeArg {
+    /// Das Modell entscheidet je Frame
+    Auto,
+    /// Nie „sauber, nichts tun“; Pausen weiter auf null (Default)
+    Smooth,
+    /// Immer volle Verarbeitung, auch in Pausen
+    Full,
+    /// Immer nur die Gain-Stufe (ohne Deep Filtering)
+    GainOnly,
+}
+
+impl From<AiModeArg> for AiMode {
+    fn from(m: AiModeArg) -> Self {
+        match m {
+            AiModeArg::Auto => AiMode::Auto,
+            AiModeArg::Smooth => AiMode::Smooth,
+            AiModeArg::Full => AiMode::Full,
+            AiModeArg::GainOnly => AiMode::GainOnly,
         }
     }
 }

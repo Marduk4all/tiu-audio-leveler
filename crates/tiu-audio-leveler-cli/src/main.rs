@@ -240,6 +240,9 @@ fn cmd_process(a: ProcessArgs, quiet: bool) -> Result<u8> {
     if let Some(r) = a.ai_reduction_db {
         settings.denoise.ai_reduction_db = r;
     }
+    if let Some(m) = a.ai_mode {
+        settings.denoise.ai_mode = m.into();
+    }
     if let Some(g) = a.gain_rule {
         settings.denoise.gain_rule = g.into();
     }
