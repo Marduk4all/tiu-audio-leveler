@@ -2087,13 +2087,12 @@ impl eframe::App for App {
                         ui.label(egui::RichText::new(format!("v{VERSION}")).small().weak())
                             .on_hover_text(l.t("Programmversion", "Program version"));
                     });
+                    // Untertitel (Produktname) bleibt in beiden Sprachen englisch.
                     ui.label(
-                        egui::RichText::new(
-                            l.t("Intelligenter Sprachausgleich", "Smart Voice Leveling"),
-                        )
-                        .size(15.0)
-                        .strong()
-                        .color(theme::TEAL),
+                        egui::RichText::new("Smart Voice Leveling")
+                            .size(15.0)
+                            .strong()
+                            .color(theme::TEAL),
                     )
                     .on_hover_text(l.t(
                         "Smart Voice Leveling: Die ganze Aufnahme wird zuerst analysiert – \
