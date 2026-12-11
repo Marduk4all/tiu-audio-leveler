@@ -441,7 +441,7 @@ impl Default for LevelerSettings {
     fn default() -> Self {
         LevelerSettings {
             enabled: true,
-            // 100 % = Sprecher gleich laut. Nur das Preset „podcast-kraeftig“ korrigiert
+            // 100 % = Sprecher gleich laut. Nur das Preset „podcast-punchy“ korrigiert
             // bewusst über (130 %, Abstandstest 2026-11-27) und gleicht wechselnden
             // Mikrofonabstand (1 m ↔ 5 cm) voll aus.
             strength: 1.0,
@@ -640,7 +640,7 @@ impl OutputSettings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings::preset("podcast-stereo").expect("eingebautes Preset")
+        Settings::preset("podcast-natural").expect("eingebautes Preset")
     }
 }
 
@@ -698,45 +698,70 @@ fn merge(base: &mut toml::Table, patch: toml::Table) {
 
 /// Namen der eingebauten Presets.
 pub const PRESET_NAMES: [&str; 8] = [
-    "podcast-stereo",
+    "podcast-natural",
     "podcast-mono",
-    "podcast-kraeftig",
-    "ebu-r128",
-    "ki-rauschminderung",
-    "raum-enthallt",
+    "podcast-punchy",
+    "broadcast-r128",
+    "ai-denoise-only",
+    "room-dereverb",
     "video-outdoor",
-    "konzert-musik",
+    "music-live",
 ];
 
 /// Kurzbeschreibung der eingebauten Presets.
 pub fn preset_description(name: &str) -> &'static str {
     match name {
-        "podcast-stereo" => "natürlich, −16 LUFS (Default)",
-        "podcast-mono" => "natürlich, −19 LUFS (Mono-Podcast)",
-        "podcast-kraeftig" => "kräftig: Pausen fast still, dichter, −16 LUFS",
-        "ebu-r128" => "Rundfunk, −23 LUFS, natürlicher Raumton",
-        "ki-rauschminderung" => {
-            "nur KI-Rauschminderung (mit automatischem Brummfilter), kein Leveling"
+        "podcast-natural" => {
+            "Standard für Sprache, −16 LUFS: KI-Rauschminderung, Brummfilter, Hochpass 70 Hz, Leveler 100 %, leichte Kompression. Pausen bleiben natürlich; keine Enthallung, kein De-Esser."
         }
-        "raum-enthallt" => "wie podcast-stereo, dazu Enthallung (Wohnzimmer, Büro, halliger Raum)",
+        "podcast-mono" => {
+            "Wie podcast-natural, aber −19 LUFS für Mono-Dateien (gleich laut wie Stereo mit −16). Mischt Stereo nicht selbst auf Mono."
+        }
+        "podcast-punchy" => {
+            "Kräftig, −16 LUFS: Pausen fast still (−60 dBFS), Leveler 130 %, Kompressor 60 %, Hochpass 80 Hz. Weniger Raumton, weniger natürlich; keine Enthallung."
+        }
+        "broadcast-r128" => {
+            "Rundfunk, −23 LUFS (EBU R128): gleiche Bearbeitung wie podcast-natural, nur leiser. Keine Pausen-Absenkung, kein De-Esser."
+        }
+        "ai-denoise-only" => {
+            "Nur KI-Rauschminderung und Brummfilter (bei erkanntem Brummen). Ändert Pegel, Dynamik und Klang sonst nicht: kein Leveler, kein Kompressor, keine Normalisierung, kein Hochpass."
+        }
+        "room-dereverb" => {
+            "Wie podcast-natural, dazu automatische Enthallung (mittel) für Wohnung, Büro, halligen Raum. Sprache klingt etwas trockener; nicht für Musik."
+        }
         "video-outdoor" => {
-            "Handy- und Außenaufnahmen: Wind raus, kräftiger Leveler, De-Esser, −16 LUFS"
+            "Handy und draußen, −16 LUFS: Hochpass 90 Hz gegen Wind, KI-Rauschminderung, Leveler 130 %, Kompressor 50 %, De-Esser. Keine Enthallung, keine Pausen-Absenkung."
         }
-        "konzert-musik" => {
-            "Musik und Live-Mitschnitte: keine Rauschreduktion, kein Leveler, nur −16 LUFS und Limiter"
+        "music-live" => {
+            "Musik und Live-Mitschnitte, −16 LUFS: nur Hochpass 30 Hz, Normalisierung und Limiter. Keine Rauschreduktion, kein Leveler, kein Kompressor, kein Brummfilter: Klang und Dynamik bleiben."
         }
         _ => "",
+    }
+}
+
+/// Frühere Namen der eingebauten Presets (bis v0.6): weiterhin gültig, etwa in
+/// eigenen Preset-Dateien mit `base = "podcast-stereo"`.
+fn canonical_preset_name(name: &str) -> &str {
+    match name {
+        "podcast-stereo" => "podcast-natural",
+        "podcast-kraeftig" => "podcast-punchy",
+        "ebu-r128" => "broadcast-r128",
+        "ki-rauschminderung" => "ai-denoise-only",
+        "raum-enthallt" => "room-dereverb",
+        "konzert-musik" => "music-live",
+        other => other,
     }
 }
 
 impl Settings {
     /// Eingebaute Presets.
     pub fn preset(name: &str) -> Option<Settings> {
+        let name = canonical_preset_name(name);
         let target = match name {
-            "podcast-stereo" | "podcast-kraeftig" => -16.0,
+            "podcast-natural" | "podcast-punchy" => -16.0,
             "podcast-mono" => -19.0,
-            "ebu-r128" => -23.0,
-            "ki-rauschminderung" | "raum-enthallt" | "video-outdoor" | "konzert-musik" => -16.0,
+            "broadcast-r128" => -23.0,
+            "ai-denoise-only" | "room-dereverb" | "video-outdoor" | "music-live" => -16.0,
             _ => return None,
         };
         let mut s = Settings {
@@ -756,7 +781,7 @@ impl Settings {
             limiter: LimiterSettings::default(),
             output: OutputSettings::default(),
         };
-        if name == "podcast-kraeftig" {
+        if name == "podcast-punchy" {
             // PLAN 4.5, Spalte „Kräftig“.
             s.highpass.frequency_hz = 80.0;
             s.knock.reduction_db = 20.0;
@@ -767,7 +792,7 @@ impl Settings {
             // Überkorrigierend: gleicht auch starke Abstandswechsel (1 m ↔ 5 cm) aus.
             s.leveler.strength = 1.3;
         }
-        if name == "raum-enthallt" {
+        if name == "room-dereverb" {
             // Automatisch: trockene Stellen bleiben unberührt (Szenarientest 2026-12-11:
             // Hallfahne −13 dB bei mittlerer Stufe, Sprachspektrum ±2,4 dB).
             s.dereverb.enabled = true;
@@ -783,7 +808,7 @@ impl Settings {
             s.compressor.amount = 0.5;
             s.deesser.enabled = true;
         }
-        if name == "konzert-musik" {
+        if name == "music-live" {
             // Szenarientest 2026-12-11: Rauschreduktion, Leveler und Kompressor
             // verbiegen Musik (Spektrum bis 17 dB, Lautheitsumfang 12 → 22 LU).
             // Brummfilter aus: Basstöne bei 50/100/150 Hz sind kein Brummen.
@@ -797,7 +822,7 @@ impl Settings {
             s.compressor.enabled = false;
             s.deesser.enabled = false;
         }
-        if name == "ki-rauschminderung" {
+        if name == "ai-denoise-only" {
             // Nur die KI (und der Brummfilter, der nur bei erkanntem Brummen wirkt):
             // keine Veränderung von Pegel, Dynamik oder Klang außer dem Rauschen.
             s.denoise.enabled = true;
@@ -814,7 +839,7 @@ impl Settings {
     }
 
     /// Preset-Datei (TOML) laden und schichten: eingebautes Basis-Preset
-    /// (`base`, Default `podcast-stereo`) ← Werte aus der Datei. Die Datei darf
+    /// (`base`, Default `podcast-natural`) ← Werte aus der Datei. Die Datei darf
     /// unvollständig sein; unbekannte Schlüssel sind ein Fehler.
     ///
     /// Metadaten auf oberster Ebene: `schema_version` (muss 1 sein), `name`, `base`.
@@ -834,7 +859,7 @@ impl Settings {
             Some(_) => return Err("name muss ein Text sein".into()),
         }
         let base = match table.remove("base") {
-            None => "podcast-stereo".to_string(),
+            None => "podcast-natural".to_string(),
             Some(toml::Value::String(b)) => b,
             Some(_) => return Err("base muss ein Text sein".into()),
         };
@@ -1069,7 +1094,10 @@ mod tests {
             s.validate().unwrap();
         }
         assert_eq!(
-            Settings::preset("ebu-r128").unwrap().loudness.target_lufs,
+            Settings::preset("broadcast-r128")
+                .unwrap()
+                .loudness
+                .target_lufs,
             -23.0
         );
     }
@@ -1078,11 +1106,11 @@ mod tests {
     fn leveler_is_100_percent_except_in_the_punchy_preset() {
         for name in PRESET_NAMES {
             let s = Settings::preset(name).unwrap();
-            if name == "konzert-musik" || name == "ki-rauschminderung" {
+            if name == "music-live" || name == "ai-denoise-only" {
                 assert!(!s.leveler.active(), "{name}");
                 continue;
             }
-            let want = if matches!(name, "podcast-kraeftig" | "video-outdoor") {
+            let want = if matches!(name, "podcast-punchy" | "video-outdoor") {
                 1.3
             } else {
                 1.0
@@ -1092,12 +1120,37 @@ mod tests {
     }
 
     #[test]
+    fn former_german_names_still_work() {
+        for (old, new) in [
+            ("podcast-stereo", "podcast-natural"),
+            ("podcast-kraeftig", "podcast-punchy"),
+            ("ebu-r128", "broadcast-r128"),
+            ("ki-rauschminderung", "ai-denoise-only"),
+            ("raum-enthallt", "room-dereverb"),
+            ("konzert-musik", "music-live"),
+        ] {
+            assert_eq!(Settings::preset(old), Settings::preset(new), "{old}");
+            assert!(!PRESET_NAMES.contains(&old));
+        }
+        let s = Settings::from_preset_toml("base = \"ebu-r128\"\n").unwrap();
+        assert_eq!(s.loudness.target_lufs, -23.0);
+    }
+
+    #[test]
+    fn every_preset_has_a_description_saying_what_it_does_not() {
+        for name in PRESET_NAMES {
+            let d = preset_description(name);
+            assert!(d.len() > 60, "{name}");
+        }
+    }
+
+    #[test]
     fn use_case_presets_do_what_their_name_says() {
-        let room = Settings::preset("raum-enthallt").unwrap();
+        let room = Settings::preset("room-dereverb").unwrap();
         assert!(room.dereverb.enabled && room.dereverb.mode == DereverbMode::Auto);
         let video = Settings::preset("video-outdoor").unwrap();
         assert!(video.deesser.enabled && video.highpass.frequency_hz >= 90.0);
-        let music = Settings::preset("konzert-musik").unwrap();
+        let music = Settings::preset("music-live").unwrap();
         assert!(!music.denoise.enabled && !music.ai_denoise());
         assert!(!music.leveler.active() && !music.compressor.active() && !music.gate.enabled);
         assert!(!music.deesser.enabled && !music.dereverb.enabled && !music.knock.enabled);
@@ -1106,7 +1159,7 @@ mod tests {
 
     #[test]
     fn ai_only_preset_changes_nothing_but_noise() {
-        let s = Settings::preset("ki-rauschminderung").unwrap();
+        let s = Settings::preset("ai-denoise-only").unwrap();
         assert!(s.ai_denoise());
         assert!(!s.leveler.active());
         assert!(!s.compressor.enabled && !s.gate.enabled && !s.deesser.enabled);
@@ -1128,18 +1181,18 @@ mod tests {
 
     #[test]
     fn preset_layering() {
-        // Basis ebu-r128, nur zwei Werte geändert; der Rest kommt vom Basis-Preset.
+        // Basis broadcast-r128, nur zwei Werte geändert; der Rest kommt vom Basis-Preset.
         let s = Settings::from_preset_toml(
-            "schema_version = 1\nname = \"funk\"\nbase = \"ebu-r128\"\n\
+            "schema_version = 1\nname = \"funk\"\nbase = \"broadcast-r128\"\n\
              [denoise]\nreduction_db = 18.0\n[leveler]\nstrength = 0.3\n",
         )
         .unwrap();
-        let mut expected = Settings::preset("ebu-r128").unwrap();
+        let mut expected = Settings::preset("broadcast-r128").unwrap();
         expected.denoise.reduction_db = 18.0;
         expected.leveler.strength = 0.3;
         assert_eq!(s, expected);
 
-        // Ohne base: podcast-stereo.
+        // Ohne base: podcast-natural.
         let s = Settings::from_preset_toml("[loudness]\nmode = \"album\"\n").unwrap();
         assert_eq!(s.loudness.mode, LoudnessMode::Album);
         assert_eq!(s.loudness.target_lufs, -16.0);

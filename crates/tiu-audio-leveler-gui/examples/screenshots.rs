@@ -43,7 +43,7 @@ fn demo_files(dir: &Path) -> Vec<PathBuf> {
     );
     let _ = std::fs::remove_file(tiu_audio_leveler_gui::job::output_path(
         &conv,
-        "podcast-stereo",
+        "podcast-natural",
         tiu_audio_leveler_pipeline::OutputFormat::Wav,
     ));
     v.push(conv);
@@ -58,7 +58,7 @@ fn demo_files(dir: &Path) -> Vec<PathBuf> {
         // Ältere Exporte entfernen, damit keine Rückfrage erscheint.
         let _ = std::fs::remove_file(tiu_audio_leveler_gui::job::output_path(
             &p,
-            "podcast-stereo",
+            "podcast-natural",
             tiu_audio_leveler_pipeline::OutputFormat::Wav,
         ));
         v.push(p);

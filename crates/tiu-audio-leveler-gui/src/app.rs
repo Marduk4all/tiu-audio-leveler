@@ -268,7 +268,7 @@ impl App {
             base: settings.clone(),
             settings,
             metadata: Metadata::default(),
-            preset_label: "podcast-stereo".into(),
+            preset_label: "podcast-natural".into(),
             jobs: default_jobs(),
             running: None,
             finished: None,
@@ -2267,7 +2267,7 @@ mod tests {
         let t = frame(&ctx, &mut app, vec![]);
         let all: Vec<&str> = t.iter().map(|(s, _)| s.as_str()).collect();
         assert!(all.iter().any(|s| s.contains("Status: fertig")), "{all:?}");
-        assert!(dir.join("a-leveled-podcast-stereo.wav").exists());
+        assert!(dir.join("a-leveled-podcast-natural.wav").exists());
 
         // Zweiter Export: Rückfrage, „Überschreiben“ startet.
         let click = |app: &mut App, label: &str| {

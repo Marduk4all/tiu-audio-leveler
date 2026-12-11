@@ -481,13 +481,13 @@ fn spectral(mut s: Settings) -> Settings {
 /// Klang gehört in einen Hörtest mit echten Aufnahmen.
 fn presets_under_test() -> Vec<(String, Settings)> {
     [
-        "podcast-stereo",
+        "podcast-natural",
         "podcast-mono",
-        "podcast-kraeftig",
-        "ebu-r128",
-        "raum-enthallt",
+        "podcast-punchy",
+        "broadcast-r128",
+        "room-dereverb",
         "video-outdoor",
-        "konzert-musik",
+        "music-live",
     ]
     .iter()
     .map(|n| (n.to_string(), spectral(Settings::preset(n).unwrap())))
@@ -531,7 +531,7 @@ fn preset_matrix() {
         );
     }
     // Studio: kaum Eingriff in Klang und Dynamik.
-    let r = find(&rows, "studio", "podcast-stereo");
+    let r = find(&rows, "studio", "podcast-natural");
     assert!(r.spec_dev < 2.0, "Studio: Spektrum Δ {:.1} dB", r.spec_dev);
     assert!(
         r.lra_out > r.lra_in - 1.5,
@@ -540,7 +540,7 @@ fn preset_matrix() {
         r.lra_out
     );
     // Interview: Pegelunterschied der Sprecher wird deutlich verringert.
-    let r = find(&rows, "interview", "podcast-stereo");
+    let r = find(&rows, "interview", "podcast-natural");
     assert!(
         r.lra_out < r.lra_in - 4.0,
         "Interview: LRA {}→{}",
@@ -549,18 +549,18 @@ fn preset_matrix() {
     );
     // Brummen: alle Sprach-Presets entfernen es (SNR-Gewinn > 25 dB).
     for p in [
-        "podcast-stereo",
-        "podcast-kraeftig",
-        "ebu-r128",
+        "podcast-natural",
+        "podcast-punchy",
+        "broadcast-r128",
         "video-outdoor",
     ] {
         let g = find(&rows, "brummen", p).snr_gain.unwrap();
         assert!(g > 25.0, "Brummen / {p}: SNR-Gewinn {g:.1} dB");
     }
-    // Hall: raum-enthallt senkt die Hallfahne deutlich mehr als podcast-stereo.
+    // Hall: room-dereverb senkt die Hallfahne deutlich mehr als podcast-natural.
     let (a, b) = (
-        find(&rows, "hall", "raum-enthallt"),
-        find(&rows, "hall", "podcast-stereo"),
+        find(&rows, "hall", "room-dereverb"),
+        find(&rows, "hall", "podcast-natural"),
     );
     assert!(
         a.tail_out < b.tail_out - 8.0,
@@ -582,8 +582,8 @@ fn preset_matrix() {
         r.lra_out
     );
     assert!(r.spec_dev < 6.0, "Video: Spektrum Δ {:.1} dB", r.spec_dev);
-    // Konzert: nur konzert-musik lässt Klang und Dynamik in Ruhe.
-    let m = find(&rows, "konzert", "konzert-musik");
+    // Konzert: nur music-live lässt Klang und Dynamik in Ruhe.
+    let m = find(&rows, "konzert", "music-live");
     assert!(m.spec_dev < 3.0, "Konzert: Spektrum Δ {:.1} dB", m.spec_dev);
     assert!(
         m.lra_out > m.lra_in - 3.0,
@@ -591,11 +591,11 @@ fn preset_matrix() {
         m.lra_in,
         m.lra_out
     );
-    for p in ["podcast-stereo", "podcast-kraeftig", "video-outdoor"] {
+    for p in ["podcast-natural", "podcast-punchy", "video-outdoor"] {
         let o = find(&rows, "konzert", p);
         assert!(
             o.spec_dev > m.spec_dev + 4.0,
-            "Konzert / {p}: Spektrum Δ {:.1} dB (konzert-musik {:.1}): Begründung für das eigene Preset",
+            "Konzert / {p}: Spektrum Δ {:.1} dB (music-live {:.1}): Begründung für das eigene Preset",
             o.spec_dev,
             m.spec_dev
         );
@@ -603,7 +603,7 @@ fn preset_matrix() {
 }
 
 /// Basstöne (49 Hz = G1 mit Obertönen) sind kein Netzbrummen: das Preset
-/// „konzert-musik“ lässt den Brummfilter ohnehin aus; hier zur Kontrolle, was
+/// „music-live“ lässt den Brummfilter ohnehin aus; hier zur Kontrolle, was
 /// der Filter bei eingeschalteter „automatisch“-Erkennung täte.
 #[test]
 fn sustained_bass_is_reported_for_hum_check() {
@@ -626,19 +626,19 @@ fn sustained_bass_is_reported_for_hum_check() {
         quiet: vec![],
         music: true,
     };
-    let mut s = spectral(Settings::preset("konzert-musik").unwrap());
+    let mut s = spectral(Settings::preset("music-live").unwrap());
     s.hum.enabled = true;
     let (row, _) = run_preset(&sc, &dir, "bass-hum-on", &s);
     println!(
         "Bass mit Brummfilter: Brummen erkannt: {}, Spektrum Δ {:.1} dB",
         row.hum_detected, row.spec_dev
     );
-    // Begründung für `hum.enabled = false` in „konzert-musik“.
+    // Begründung für `hum.enabled = false` in „music-live“.
     assert!(
         row.hum_detected,
         "Brummfilter hält den Bass nicht mehr für Brummen"
     );
-    let off = spectral(Settings::preset("konzert-musik").unwrap());
+    let off = spectral(Settings::preset("music-live").unwrap());
     let (row, _) = run_preset(&sc, &dir, "bass-hum-off", &off);
     assert!(
         !row.hum_detected && row.spec_dev < 2.0,

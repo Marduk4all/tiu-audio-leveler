@@ -229,11 +229,11 @@ mod tests {
                 "{stem}_{preset}_{lufs}{ext}",
                 "talk",
                 ".wav",
-                "ebu-r128",
+                "broadcast-r128",
                 -23.0
             )
             .unwrap(),
-            "talk_ebu-r128_-23.wav"
+            "talk_broadcast-r128_-23.wav"
         );
         assert_eq!(
             render_name("{stem}_x", "a", ".WAV", "p", -16.0).unwrap(),

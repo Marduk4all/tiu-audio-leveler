@@ -129,7 +129,7 @@ Inputs can be individual audio files and folders (formats: section 9). With `-r`
 
 | Option | Effect |
 |---|---|
-| `--preset <name or file.toml>` | `podcast-stereo` (default, natural, −16 LUFS), `podcast-kraeftig` (punchy: near-silent pauses, denser, leveler 130 %), `podcast-mono` (−19), `ebu-r128` (−23), `ki-rauschminderung` (AI noise reduction only, no leveling), `raum-enthallt` (default plus dereverb), `video-outdoor` (phone/outdoors: high-pass 90 Hz, leveler 130 %, de-esser), `konzert-musik` (music: no noise reduction, no leveler/compressor, just −16 LUFS and limiter) or your own file |
+| `--preset <name or file.toml>` | `podcast-natural` (default, natural, −16 LUFS), `podcast-punchy` (punchy: near-silent pauses, denser, leveler 130 %), `podcast-mono` (−19), `broadcast-r128` (−23), `ai-denoise-only` (AI noise reduction only, no leveling), `room-dereverb` (default plus dereverb), `video-outdoor` (phone/outdoors: high-pass 90 Hz, leveler 130 %, de-esser), `music-live` (music: no noise reduction, no leveler/compressor, just −16 LUFS and limiter) or your own file. The former German names (`podcast-stereo`, `podcast-kraeftig`, `ebu-r128`, `ki-rauschminderung`, `raum-enthallt`, `konzert-musik`) still work |
 | `--target-lufs <LUFS>` | target loudness, e.g. `--target-lufs -18` |
 | `--ceiling-dbtp <dBTP>` | true-peak ceiling, e.g. `--ceiling-dbtp -2` |
 | `--ceiling-auto` | choose the ceiling by output format (lossless −1, MP3/AAC/Opus from 128 kbit/s −1.5, below −2 dBTP) |
@@ -153,7 +153,7 @@ Inputs can be individual audio files and folders (formats: section 9). With `-r`
 | `--dereverb auto\|always\|off` | dereverb (default off): `auto` detects the reverb and adapts the strength over time, `always` applies throughout |
 | `--dereverb-preset mild\|medium\|strong` | effect of the dereverb (default `medium`) |
 | `--dereverb-strength <0–130>` | dereverb strength in percent (default 100, overshoots above 100); turns dereverb on in `auto` mode |
-| `--leveler-strength <0–130>` | leveler strength in percent (default 100; the `podcast-kraeftig` preset uses 130; above 100 overcorrects) |
+| `--leveler-strength <0–130>` | leveler strength in percent (default 100; the `podcast-punchy` preset uses 130; above 100 overcorrects) |
 | `--highpass <Hz>` | high-pass frequency (default 70) |
 | `--knock-reduction <dB>` | reduction of the lows in knocks (default 15; 0 = detect only) |
 | `--compression <0–100>` | compressor in percent (default 40) |
@@ -173,7 +173,7 @@ Examples:
 
 ```bash
 # EBU R128, 24 bit, with JSON report
-tiu-audio-leveler process interview.wav -o done/ --preset ebu-r128 --bit-depth 24 --report-json report.json
+tiu-audio-leveler process interview.wav -o done/ --preset broadcast-r128 --bit-depth 24 --report-json report.json
 
 # Stronger noise reduction, and check what was removed
 tiu-audio-leveler process interview.wav -o done/ --reduction-db 18 --export-delta
@@ -227,7 +227,7 @@ The window is laid out from top to bottom:
    - If you change a setting or choose another file, a note says that the preview is out of date. It is recalculated only when you click the button again.
    - In album mode the preview normalizes the one file on its own; the export normalizes all files together.
 4. **Export / Cancel** at the bottom of the window, next to the number of parallel files and the status (ready, working, done, cancelled), with overall and per-file progress. Cancelling deletes partial files.
-   - Each file is saved **next to its original**: `recording.wav` → `recording-leveled-podcast-stereo.wav` (with a loaded preset, its file name is used; the extension follows the output format chosen next to Export).
+   - Each file is saved **next to its original**: `recording.wav` → `recording-leveled-podcast-natural.wav` (with a loaded preset, its file name is used; the extension follows the output format chosen next to Export).
    - If output files already exist, a dialog asks: "Overwrite", "Skip existing" or "Cancel". Originals are never modified.
 5. **Result:** A table like the one on the console (section 2, column names translated), notes, "Save JSON report…" and "Open folder".
 
@@ -259,7 +259,7 @@ Rules: music never gets noise reduction, leveler or compressor; reverb and sibil
 
 What was actually applied is in the report. Only target loudness, peak ceiling and high-pass frequency are absolute.
 
-| Control | Natural (`podcast-stereo`, default) | Punchy (`podcast-kraeftig`) | What changes |
+| Control | Natural (`podcast-natural`, default) | Punchy (`podcast-punchy`) | What changes |
 |---|---|---|---|
 | `--target-lufs` | −16 | −16 | Overall loudness. Platforms usually normalize to −14 to −16. |
 | `--ceiling-dbtp` | −1 | −1 | Upper limit for peaks. Higher relieves the limiter, but risks distortion after MP3/AAC. |
@@ -289,15 +289,15 @@ built-in base preset  ←  preset file  ←  --set  ←  dedicated flags (--targ
 ### Your own preset
 
 ```bash
-tiu-audio-leveler preset show podcast-stereo > my.toml
+tiu-audio-leveler preset show podcast-natural > my.toml
 ```
 
-The file contains all settings. You can delete everything you don't want to change. Missing values come from the base preset (`base`, default `podcast-stereo`):
+The file contains all settings. You can delete everything you don't want to change. Missing values come from the base preset (`base`, default `podcast-natural`):
 
 ```toml
 schema_version = 1
 name = "radio"
-base = "ebu-r128"        # −23 LUFS as the basis
+base = "broadcast-r128"        # −23 LUFS as the basis
 
 [denoise]
 reduction_db = 15.0
@@ -515,7 +515,7 @@ The recording has hardly any quiet pauses. A short room-tone recording helps: le
 Increase `--knock-reduction` (e.g. 25). If a knock is not detected because it also has a lot of energy in the speech band, a higher value for `--set knock.max_speech_to_low_db=-12` helps. However, this increases the risk that very low speech sounds are reduced too.
 
 **The pauses should be quieter.**
-Use `--pause-floor -60` or the `podcast-kraeftig` preset. If you hear the noise coming and going at the pause edges, choose a higher target (e.g. −55) or additionally reduce the noise with `--reduction-db 15`.
+Use `--pause-floor -60` or the `podcast-punchy` preset. If you hear the noise coming and going at the pause edges, choose a higher target (e.g. −55) or additionally reduce the noise with `--reduction-db 15`.
 
 **The noise reduction sounds bubbly or metallic.**
 Lower `--reduction-db` (e.g. to 8). Listen to what is removed with `--export-delta`. No speech should be audible in the delta file.

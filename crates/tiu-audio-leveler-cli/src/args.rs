@@ -47,7 +47,7 @@ pub enum ProfileCmd {
         #[arg(short = 'o', long)]
         output: PathBuf,
         /// Preset für die Analyseparameter
-        #[arg(long, default_value = "podcast-stereo")]
+        #[arg(long, default_value = "podcast-natural")]
         preset: String,
     },
 }
@@ -103,10 +103,10 @@ pub struct ProcessArgs {
     /// Ausgabeordner (wird bei Bedarf angelegt)
     #[arg(short = 'o', long = "output-dir")]
     pub output_dir: PathBuf,
-    /// Preset: podcast-stereo (natürlich, Default), podcast-kraeftig (Pausen fast still, dichter, Leveler 130 %),
-    /// podcast-mono, ebu-r128, ki-rauschminderung (nur KI-Rauschminderung, kein Leveling) oder Pfad zu
+    /// Preset: podcast-natural (natürlich, Default), podcast-punchy (Pausen fast still, dichter, Leveler 130 %),
+    /// podcast-mono, broadcast-r128, ai-denoise-only (nur KI-Rauschminderung, kein Leveling) oder Pfad zu
     /// einer .toml-Datei (siehe `tiu-audio-leveler preset list`)
-    #[arg(long, default_value = "podcast-stereo")]
+    #[arg(long, default_value = "podcast-natural")]
     pub preset: String,
     /// Einzelne Einstellung überschreiben, z. B. --set denoise.reduction_db=15 (mehrfach möglich)
     #[arg(long = "set", value_name = "SCHLÜSSEL=WERT")]
@@ -239,7 +239,7 @@ pub struct ProcessArgs {
     /// Keinen Leveler (Angleichen unterschiedlich lauter Sprecher)
     #[arg(long)]
     pub no_leveler: bool,
-    /// Leveler in Prozent, 0–130 (Default 100, Preset podcast-kraeftig 130): gleicht leise und laute Sprecher an. 100 = gleich
+    /// Leveler in Prozent, 0–130 (Default 100, Preset podcast-punchy 130): gleicht leise und laute Sprecher an. 100 = gleich
     /// laut, 0 = Unterschiede bleiben, über 100 = überkorrigieren. Höher klingt gleichmäßiger,
     /// aber weniger lebendig
     #[arg(long, value_name = "PROZENT")]
@@ -279,7 +279,7 @@ pub struct AnalyzeArgs {
     #[arg(required = true)]
     pub inputs: Vec<PathBuf>,
     /// Preset für die Analyseparameter
-    #[arg(long, default_value = "podcast-stereo")]
+    #[arg(long, default_value = "podcast-natural")]
     pub preset: String,
     /// Einzelne Einstellung überschreiben (wie bei process)
     #[arg(long = "set", value_name = "SCHLÜSSEL=WERT")]

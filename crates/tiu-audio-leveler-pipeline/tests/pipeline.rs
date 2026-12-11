@@ -46,7 +46,7 @@ fn speech_file(
 #[test]
 fn normalizes_to_target_and_respects_true_peak() {
     let dir = temp_dir("normalize");
-    for (target, preset) in [(-16.0, "podcast-stereo"), (-23.0, "ebu-r128")] {
+    for (target, preset) in [(-16.0, "podcast-natural"), (-23.0, "broadcast-r128")] {
         let input = speech_file(&dir, "in.wav", 48_000, 2, -30.0, SampleFormat::Int24);
         let output = dir.join(format!("out_{preset}.wav"));
         let mut settings = Settings::preset(preset).unwrap();

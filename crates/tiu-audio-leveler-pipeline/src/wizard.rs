@@ -437,10 +437,10 @@ fn chain_order(key: &str) -> usize {
 pub fn recommend(a: &Answers) -> Recommendation {
     let music = a.material == "music";
     let base = match a.material {
-        "music" => "konzert-musik",
+        "music" => "music-live",
         "video" => "video-outdoor",
-        _ if a.place == "hall" || a.has("reverb") => "raum-enthallt",
-        _ => "podcast-stereo",
+        _ if a.place == "hall" || a.has("reverb") => "room-dereverb",
+        _ => "podcast-natural",
     };
     let start = Settings::preset(base).expect("eingebautes Preset");
     let mut b = Builder {
@@ -462,7 +462,7 @@ pub fn recommend(a: &Answers) -> Recommendation {
                         "Studio: little rumble, voice stays full",
                     ),
                 );
-                if base == "podcast-stereo" {
+                if base == "podcast-natural" {
                     b.set(
                         "denoise.ai_reduction_db",
                         30.0,
@@ -491,7 +491,7 @@ pub fn recommend(a: &Answers) -> Recommendation {
                     ),
                 );
             }
-            "room" if base == "podcast-stereo" => {
+            "room" if base == "podcast-natural" => {
                 b.set(
                     "dereverb.enabled",
                     true,
@@ -899,7 +899,7 @@ mod tests {
     #[test]
     fn answers_map_to_stages() {
         let r = recommend(&ans(&[("place", "hall")]));
-        assert_eq!(r.base, "raum-enthallt");
+        assert_eq!(r.base, "room-dereverb");
         assert!(r.settings.dereverb.enabled);
         assert_eq!(r.settings.dereverb.preset, DereverbPreset::Medium);
 
@@ -946,7 +946,7 @@ mod tests {
     #[test]
     fn default_answers_stay_close_to_the_default_preset() {
         let r = recommend(&Answers::default());
-        assert_eq!(r.base, "podcast-stereo");
+        assert_eq!(r.base, "podcast-natural");
         // „Wohnung/Büro, gleichmäßig, natürlich, Podcast“: nur wenige, begründete Änderungen.
         assert!(
             r.changes.len() <= 5,
