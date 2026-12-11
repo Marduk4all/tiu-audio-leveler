@@ -125,7 +125,7 @@
   <div class="row">
     <div class="head">
       <h2 id="h-core">Eine Aufnahme, vier Presets</h2><p>Wähle ein Preset, sieh dir die Wellenform an und hör hin. Beim Umschalten bleibt die Position.</p>
-      <ol class="legend"><li><strong>Säubern</strong>Die KI-Rauschminderung entfernt gleichbleibendes und wechselndes Rauschen, danach Brummfilter und Hochpass.</li><li><strong>Angleichen</strong>Der Leveler gleicht Sprecher und Sätze an. Die Verstärkung ändert sich in den Pausen.</li><li><strong>Abschließen</strong>Lautheitsnormalisierung und True-Peak-Limiter treffen das Ziel.</li></ol>
+      <ol class="legend"><li><strong>Säubern</strong>Die KI-Rauschminderung entfernt gleichbleibendes und wechselndes Rauschen, danach Brummfilter und Hochpass, optional Enthallung.</li><li><strong>Angleichen</strong>Der Leveler gleicht Sprecher und Sätze an. Die Verstärkung ändert sich in den Pausen.</li><li><strong>Abschließen</strong>Lautheitsnormalisierung und True-Peak-Limiter treffen das Ziel.</li></ol>
     </div>
     <div class="body">
       <div class="pick prof" role="group" aria-label="Preset wählen"><button type="button" data-prof="in" aria-pressed="false">original</button><button type="button" data-prof="podcast-stereo" aria-pressed="true">podcast-stereo</button><button type="button" data-prof="podcast-kraeftig" aria-pressed="false">podcast-kraeftig</button><button type="button" data-prof="podcast-mono" aria-pressed="false">podcast-mono</button><button type="button" data-prof="ebu-r128" aria-pressed="false">ebu-r128</button></div>
@@ -149,6 +149,7 @@
     <li><strong>Lautheitsnormalisierung</strong>LUFS-Ziele (EBU R128, ITU-R BS.1770-4), Dialog-Lautheit und RMS (ACX/Audible), Albummodus mit gemeinsamer Verstärkung.</li>
     <li><strong>True-Peak-Limiter</strong>Kein Übersteuern, auch nach dem Kodieren als MP3 oder Opus.</li>
     <li><strong>De-Esser</strong>Mildert scharfe S-Laute. Standardmäßig aus.</li>
+    <li><strong>Enthallung</strong>Verringert die Hallfahnen des Raumes. Erkennt die Nachhallzeit selbst und folgt Raumwechseln; trockene Stellen bleiben unberührt. Stärke bis 130 %. Standardmäßig aus.</li>
     <li><strong>Brummen und Rumpeln</strong>Brummfilter (50/60 Hz und Obertöne) und Hochpass.</li>
     <li><strong>Knackser und Pausen</strong>Senkt Griffgeräusche und Knackser ab; optionale Pausen-Absenkung für einen dichten Klang.</li>
     <li><strong>Kompressor</strong>Sanfte Dynamikbearbeitung.</li>
