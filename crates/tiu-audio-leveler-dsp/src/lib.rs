@@ -8,6 +8,7 @@
 pub mod compressor;
 pub mod deesser;
 pub mod denoise;
+pub mod dereverb;
 pub mod dither;
 pub mod highpass;
 pub mod hum;
@@ -18,6 +19,7 @@ pub mod stft;
 pub use compressor::{Compressor, CompressorParams, CompressorStats};
 pub use deesser::{Deesser, DeesserParams, DeesserStats};
 pub use denoise::{DenoiseParams, GainRule, SpectralDenoiser};
+pub use dereverb::{DereverbParams, MAX_AMOUNT, SpectralDereverb};
 pub use dither::TpdfDither;
 pub use highpass::Highpass;
 pub use hum::{HumDetector, HumFilter, HumPlan, hum_window};

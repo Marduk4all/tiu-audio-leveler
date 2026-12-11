@@ -1,7 +1,7 @@
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
 use tiu_audio_leveler_pipeline::{
-    AiMode, BitDepth, GainRuleSetting, LoudnessMeasure, LoudnessMode,
+    AiMode, BitDepth, DereverbPreset, GainRuleSetting, LoudnessMeasure, LoudnessMode,
 };
 
 #[derive(Parser)]
@@ -190,6 +190,17 @@ pub struct ProcessArgs {
     /// Gain-Regel der Rauschreduktion
     #[arg(long, value_enum)]
     pub gain_rule: Option<GainRuleArg>,
+    /// Enthallung (Default aus): auto = die Analyse erkennt den Hall und regelt die Stärke über die
+    /// Zeit, trockene Stellen bleiben unberührt; always = durchgehend; off = aus
+    #[arg(long, value_enum, value_name = "MODUS")]
+    pub dereverb: Option<DereverbArg>,
+    /// Wirkung der Enthallung (Default medium)
+    #[arg(long, value_enum, value_name = "STUFE")]
+    pub dereverb_preset: Option<DereverbPresetArg>,
+    /// Stärke der Enthallung in Prozent, 0–130 (Default 100). Über 100 wird überschossen: tiefere
+    /// Absenkung, klingt trockener und künstlicher. Schaltet die Enthallung (auto) ein
+    #[arg(long, value_name = "PROZENT")]
+    pub dereverb_strength: Option<f64>,
     /// Keinen Leveler (Angleichen unterschiedlich lauter Sprecher)
     #[arg(long)]
     pub no_leveler: bool,
@@ -268,6 +279,36 @@ impl From<BitDepthArg> for BitDepth {
             BitDepthArg::I16 => BitDepth::I16,
             BitDepthArg::I24 => BitDepth::I24,
             BitDepthArg::F32 => BitDepth::F32,
+        }
+    }
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub enum DereverbArg {
+    /// Hall erkennen, Stärke über die Zeit regeln
+    Auto,
+    /// Durchgehend mit der eingestellten Stärke
+    Always,
+    /// Keine Enthallung
+    Off,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub enum DereverbPresetArg {
+    /// Schonend: wenig Eingriff in die Sprache
+    Mild,
+    /// Mittel (Standard)
+    Medium,
+    /// Stark: Hallfahnen fast weg, hörbarere Eingriffe
+    Strong,
+}
+
+impl From<DereverbPresetArg> for DereverbPreset {
+    fn from(p: DereverbPresetArg) -> Self {
+        match p {
+            DereverbPresetArg::Mild => DereverbPreset::Mild,
+            DereverbPresetArg::Medium => DereverbPreset::Medium,
+            DereverbPresetArg::Strong => DereverbPreset::Strong,
         }
     }
 }

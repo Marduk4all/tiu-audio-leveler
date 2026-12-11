@@ -5,7 +5,7 @@
 TIU Audio Leveler (desktop app) and `tiu-audio-leveler` (command line) process speech recordings in batches, offline and without any further installation:
 
 ```
-Hum removal → high-pass → noise reduction + handling-noise reduction → leveler (+ pause gate)
+Hum removal → high-pass → noise reduction + handling-noise reduction → dereverb → leveler (+ pause gate)
           → compressor → de-esser → loudness normalization → true-peak limiter → output
 ```
 
@@ -14,6 +14,7 @@ Hum removal → high-pass → noise reduction + handling-noise reduction → lev
 - **Noise reduction:** The noise profile is taken automatically from the quietest pauses of each file and subtracted spectrally.
 - **AI noise reduction (default, `--spectral` switches to the spectral one):** DeepFilterNet3 runs in place of the spectral reduction and also removes short noises (keyboard, clicks) and changing noise. About 10× real time per core, speech only, and the result can differ in the last bits between processors. See "AI noise reduction" below.
 - **Handling-noise reduction:** Detects handling noise and knocks (low-frequency disturbances without speech content) and reduces the lows there. The leveler does not boost them.
+- **Dereverb** (optional, off by default): Suppresses the late reverberation of the room (reverb tails after words). In `auto` mode the analysis detects the reverb time from the speech decays and adapts the strength over time: dry passages stay untouched, reverberant ones are processed, room changes are followed. The strength can overshoot 100 % (up to 130 %). It works best on reverb tails in pauses and at word ends; reverb during speech can hardly be separated with a single microphone. With higher strength the speech level drops by a few dB (the leveler evens that out) and speech sounds drier.
 - **Leveler:** Evens out speakers and phrases of different loudness. Gain changes happen in the pauses, and pauses are not raised.
 - **Pause gate** (optional, off by default): Lowers speech pauses to a target level.
 - **Compressor:** Gently catches short loud passages (laughter, exclamations) before the limiter has to clamp hard.
@@ -149,6 +150,9 @@ Inputs can be individual audio files and folders (formats: section 9). With `-r`
 | `--spectral` | spectral noise reduction instead of the AI (faster) |
 | `--ai-reduction-db <dB>` | strongest AI reduction, 6–100 (default 60; 100 = unlimited); lower sounds more natural |
 | `--ai-mode <mode>` | how the AI switches: `smooth` (default, never “do nothing”), `auto` (model decides), `full` (always full processing, also in pauses), `gain-only` (always gain stage only); helps against choppiness |
+| `--dereverb auto\|always\|off` | dereverb (default off): `auto` detects the reverb and adapts the strength over time, `always` applies throughout |
+| `--dereverb-preset mild\|medium\|strong` | effect of the dereverb (default `medium`) |
+| `--dereverb-strength <0–130>` | dereverb strength in percent (default 100, overshoots above 100); turns dereverb on in `auto` mode |
 | `--leveler-strength <0–130>` | leveler strength in percent (default 100; the `podcast-kraeftig` preset uses 130; above 100 overcorrects) |
 | `--highpass <Hz>` | high-pass frequency (default 70) |
 | `--knock-reduction <dB>` | reduction of the lows in knocks (default 15; 0 = detect only) |
@@ -330,6 +334,11 @@ tiu-audio-leveler process a.wav -o done/ --set denoise.reduction_db=15 --set lou
 | `knock.enabled` | `true` | | detect knocks/handling noise |
 | `knock.max_speech_to_low_db` | −15 | −30 … −5 | speech band (300–3400 Hz) this far below the lows (20–300 Hz) ⇒ noise |
 | `knock.reduction_db` | 15 | 0–40 | reduction of the lows in knocks; 0 = detect only |
+| `dereverb.enabled` | `false` | | dereverb on/off |
+| `dereverb.mode` | `auto` | `auto`, `always` | `auto`: reverb is detected and the strength follows the room; `always`: throughout |
+| `dereverb.preset` | `medium` | `mild`, `medium`, `strong` | effect: gentle, medium, strong (reverb tails almost gone, but audible and lower speech level) |
+| `dereverb.amount` | 1 | 0–1.3 | strength (1 = 100 %); above 1 it overshoots: deeper reduction, drier sound |
+| `dereverb.t60_s` | 0 | 0 or 0.1–3 | fixed reverb time in seconds; 0 = detect from the recording |
 | `leveler.enabled` | `true` | | leveler on/off |
 | `leveler.strength` | 1.0 (punchy: 1.3) | 0–1.3 | 0 = no effect, 1 = full alignment, above that overcorrection |
 | `leveler.max_boost_db` | 20 | 0–20 | largest boost |

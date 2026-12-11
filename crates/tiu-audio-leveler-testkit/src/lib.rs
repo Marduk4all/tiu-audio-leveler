@@ -3,8 +3,10 @@
 //! Alle Generatoren sind deterministisch (fester PRNG-Seed) und liefern planare
 //! Kanalpuffer (`Vec<Vec<f32>>`).
 
+mod reverb;
 mod speech;
 
+pub use reverb::{convolve, early_part, gap_to_active_db, srr_db, synth_rir};
 pub use speech::{SpeechSignal, power_kurtosis, synth_speech};
 use std::f64::consts::PI;
 use std::path::Path;

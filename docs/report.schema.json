@@ -16,7 +16,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": 2
+      "const": 3
     },
     "tool": {
       "const": "tiu-audio-leveler"
@@ -372,6 +372,7 @@
         "denoise",
         "ai_denoise",
         "knock",
+        "dereverb",
         "leveler",
         "gate",
         "compressor",
@@ -562,6 +563,16 @@
           "oneOf": [
             {
               "$ref": "#/$defs/knock"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dereverb": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/dereverb"
             },
             {
               "type": "null"
@@ -841,6 +852,7 @@
         "highpass",
         "denoise",
         "knock",
+        "dereverb",
         "leveler",
         "gate",
         "compressor",
@@ -1024,6 +1036,47 @@
             },
             "reduction_db": {
               "type": "number"
+            }
+          }
+        },
+        "dereverb": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "mode",
+            "preset",
+            "amount",
+            "t60_s"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "always"
+              ]
+            },
+            "preset": {
+              "type": "string",
+              "enum": [
+                "mild",
+                "medium",
+                "strong"
+              ]
+            },
+            "amount": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1.3
+            },
+            "t60_s": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 3
             }
           }
         },
@@ -1448,6 +1501,75 @@
         }
       },
       "description": "Aus der WAV-Eingabe übernommene Broadcast-Chunks (bext, iXML, cue, LIST/adtl). Nur bei WAV-Ausgabe; bext_loudness_updated: Lautheitsfelder (bext Version 2) mit den Werten der Ausgabe überschrieben."
+    },
+    "dereverb": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Enthallung: erkannter Raum und Wirkung.",
+      "required": [
+        "mode",
+        "preset",
+        "amount",
+        "t60_s",
+        "confidence",
+        "decay_phases",
+        "active_fraction",
+        "mean_strength"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "always"
+          ]
+        },
+        "preset": {
+          "type": "string",
+          "enum": [
+            "mild",
+            "medium",
+            "strong"
+          ]
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.3,
+          "description": "Eingestellte Stärke (1 = 100 %)."
+        },
+        "t60_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Nachhallzeit T60 in Sekunden (erkannt oder fest eingestellt)."
+        },
+        "confidence": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "decay_phases": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Zahl der ausgewerteten Abklingphasen."
+        },
+        "active_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Anteil der Zeit mit spürbarer Wirkung."
+        },
+        "mean_strength": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Mittlere wirksame Stärke (1 = 100 %)."
+        }
+      }
     }
   }
 }

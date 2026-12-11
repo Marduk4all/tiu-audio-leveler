@@ -64,7 +64,7 @@ Opus war zunächst über `ffmpeg` entschieden (2026-12-05) und ist seit dem 2026
 | B2 ✅ | KI-Rauschminderung für wechselnde Geräusche („Dynamic Denoiser“) | P1 | L | mittel | Umgesetzt mit DeepFilterNet3 (`vendor/deepfilter` = libDF Commit 7b14b89, tract 0.21.4, Modell eingebaut). Einstellung `denoise.engine = ai`, `--ai`, `--ai-reduction-db`; Vorstufe in 48 kHz mit exakt gleicher Länge. Hörtest durch den Nutzer: klingt besser als der spektrale Entrauscher. Offen: tract-Sicherheitsmeldung RUSTSEC-2026-0217 (in `deny.toml` begründet ignoriert, Behebung ab tract 0.21.16 kollidiert mit wgpu), Brummfilter/Hochpass laufen nach der KI. |
 | B3 ✅ | De-Esser | P1 | S–M | niedrig | |
 | B4 | De-Plosive | P2 | M | mittel | baut auf der Griffgeräusch-Erkennung auf |
-| B5 | Enthallung (De-Reverb) | P2 | L | hoch | eventuell mit B2 durch ein Modell abgedeckt |
+| B5 ✅ | Enthallung (De-Reverb) | P2 | L | hoch | Erste Stufe fertig: adaptiver spektraler Schätzer (Habets-Form) mit blinder T60-Erkennung, Opt-in. Offen: Kalibrierung an echten Aufnahmen, DRR-Schätzung, bandweise T60, WPE oder Modell als zweite Stufe |
 | B6 | Auto-EQ für Stimme, je Sprecher und zeitvariabel | P2 | L | hoch | Vorstufe: einfacher Klang-EQ (S) |
 | B7 | Atemgeräusche absenken | P2 | M | mittel | |
 | B8 | Musik/Sprache unterscheiden, Musik anders leveln | P1 | L | mittel | schützt Jingles vor Rauschminderung und Pumpen |

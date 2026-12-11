@@ -164,6 +164,22 @@ pub fn print_summary(results: &[FileOutcome]) {
                 if let Some(reason) = report.denoise.as_ref().and_then(|d| d.skipped.as_ref()) {
                     notes.push(format!("  {}: Rauschreduktion aus – {reason}", r.display));
                 }
+                if let Some(d) = &report.dereverb {
+                    notes.push(match d.t60_s {
+                        Some(t) => format!(
+                            "  {}: Enthallung {} ({}), Nachhallzeit {t:.2} s, wirksam bei {:.0} % der Zeit, Stärke ⌀ {:.0} %",
+                            r.display,
+                            d.mode,
+                            d.preset,
+                            d.active_fraction * 100.0,
+                            d.mean_strength * 100.0
+                        ),
+                        None => format!(
+                            "  {}: Enthallung {} ({}): keine Nachhallzeit erkennbar",
+                            r.display, d.mode, d.preset
+                        ),
+                    });
+                }
                 if let Some(g) = &report.gate {
                     notes.push(if g.attenuation_db >= 0.1 {
                         format!(
@@ -229,7 +245,7 @@ pub fn print_summary(results: &[FileOutcome]) {
 }
 
 /// Version des JSON-Report-Formats (siehe `docs/report.schema.json`).
-pub const REPORT_SCHEMA_VERSION: u32 = 2;
+pub const REPORT_SCHEMA_VERSION: u32 = 3;
 
 /// Kopfdaten des JSON-Reports.
 pub struct JsonMeta<'a> {

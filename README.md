@@ -79,10 +79,11 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 | **Safe** | Never modifies originals, writes no half-finished files, gives byte-identical results for the same input, and handles files several hours long with nearly constant memory use. |
 | **Formats** | Input: WAV/RF64, MP3, M4A/AAC/ALAC, FLAC, OGG Vorbis, Opus, AIFF. Output: WAV, FLAC, MP3, Opus built in; AAC (M4A) needs an installed `ffmpeg`. |
 | **Metadata** | Title, artist, album, cover and more are copied to the output and can be edited. |
+| **Dereverb** (optional) | Suppresses the late reverberation of the room. In automatic mode the reverb time is detected from the speech decays and the strength follows the room over time: dry passages stay untouched. Three levels, strength up to 130 %. |
 | **Hum removal** | Detects 50/60 Hz mains hum and removes it with narrow filters, only when hum is found. Optionally all harmonics up to 1 kHz; no start-up or ring-out artifacts at the file edges. |
 | **Sync check** | After every export the result is measured against the original (sample-accurate). Offset or drift triggers a warning; the result is also in the JSON report. |
 
-**Processing chain:** AI noise reduction (or spectral noise reduction + handling-noise reduction) → hum removal → high-pass → leveler (+ pause gate) → compressor → de-esser (optional) → loudness normalization → true-peak limiter.
+**Processing chain:** AI noise reduction (or spectral noise reduction + handling-noise reduction) → hum removal → high-pass → dereverb (optional) → leveler (+ pause gate) → compressor → de-esser (optional) → loudness normalization → true-peak limiter.
 
 ### Loudness targets at a glance
 

@@ -1826,6 +1826,24 @@ fn notes(l: Lang, o: &Outcome) -> Vec<String> {
                         .iter()
                         .map(|w| format!("{}: {w}", f.display)),
                 );
+                if let Some(d) = &report.dereverb
+                    && let Some(t60) = d.t60_s
+                {
+                    n.push(match l {
+                        Lang::De => format!(
+                            "{}: Enthallung – Nachhallzeit {t60:.2} s, wirksam bei {:.0} % der Zeit (Stärke ⌀ {:.0} %)",
+                            f.display,
+                            d.active_fraction * 100.0,
+                            d.mean_strength * 100.0
+                        ),
+                        Lang::En => format!(
+                            "{}: dereverb – reverb time {t60:.2} s, active {:.0} % of the time (strength avg. {:.0} %)",
+                            f.display,
+                            d.active_fraction * 100.0,
+                            d.mean_strength * 100.0
+                        ),
+                    });
+                }
                 if let Some(g) = &report.gate {
                     n.push(match l {
                         Lang::De => format!(

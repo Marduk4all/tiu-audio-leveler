@@ -12,6 +12,7 @@ use crate::ai_stage::ai_denoise;
 use crate::batch::run_batch;
 use crate::control::{ControlMeter, SpeechMask};
 use crate::denoise_stage::DenoiseStage;
+use crate::dereverb_stage::{ReverbPlan, plan_reverb};
 use crate::leveler_stage::LevelerStage;
 use crate::noise::{NoisePlan, plan_noise, save_profile};
 use crate::progress::{CancelToken, Pass, ProgressSink};
@@ -33,8 +34,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tiu_audio_leveler_analysis::{
     FeatureExtractor, FrameClass, FrameFeatures, LevelerCurve, LevelerParams, LoudnessMeter,
-    LoudnessStats, MinStatTracker, NoiseProfile, VadParams, classify, k_weighted_power,
-    leveler_curve,
+    LoudnessStats, MinStatTracker, NoiseProfile, ReverbAnalysis, ReverbAnalyzer, ReverbParams,
+    VadParams, classify, k_weighted_power, leveler_curve,
 };
 use tiu_audio_leveler_dsp::{
     Compressor, CompressorParams, CompressorStats, Deesser, DeesserParams, DeesserStats, DelayLine,
@@ -94,6 +95,8 @@ pub(crate) struct InputAnalysis {
     pub frame_grid: Option<(i64, usize)>,
     pub classes: Vec<FrameClass>,
     pub minstat: Option<Vec<Vec<f32>>>,
+    /// Hall-Analyse (nur mit Enthallung).
+    pub reverb: Option<ReverbAnalysis>,
     /// Erkanntes Netzbrummen (nur mit Brummfilter).
     pub hum: Option<HumPlan>,
     /// Messung aus Pass 1 (für den Album-Modus ohne Pass 2).
@@ -265,6 +268,10 @@ fn analysis_pass(
             StftEngine::new(ch, n, false),
             FeatureExtractor::new(spec.sample_rate, n, ch),
             MinStatTracker::new(ch, n / 2 + 1, hop_s, MINSTAT_WINDOW_S, snapshot_s),
+            settings
+                .dereverb
+                .enabled
+                .then(|| ReverbAnalyzer::new(spec.sample_rate, n, hop_s, ReverbParams::default())),
         )
     });
     // Lautheit, Clipping und DC werden am Original gemessen; die STFT-Analyse
@@ -301,7 +308,7 @@ fn analysis_pass(
             }
             sums[c] += s;
         }
-        if let Some((eng, fx, ms)) = stft.as_mut() {
+        if let Some((eng, fx, ms, rv)) = stft.as_mut() {
             let input: &Vec<Vec<f32>> = match pre.as_mut() {
                 Some(h) => {
                     for (f, b) in filtered.iter_mut().zip(&buf) {
@@ -316,25 +323,36 @@ fn analysis_pass(
             eng.process(input, n, &mut [], |f| {
                 fx.push(f.spectra, f.time);
                 ms.push(f.spectra);
+                if let Some(r) = rv.as_mut() {
+                    r.push(f.spectra);
+                }
             });
         }
         frames += n as u64;
         progress.advance(id, Pass::Analyze, n as u64);
     }
 
-    let (features, classes, minstat) = match stft {
-        Some((mut eng, mut fx, mut ms)) => {
+    let (features, classes, minstat, reverb) = match stft {
+        Some((mut eng, mut fx, mut ms, mut rv)) => {
             // Nachlauf, damit auch die letzten Samples in vollständigen Frames liegen.
             let pad = vec![vec![0f32; eng.fft_size()]; ch];
             eng.process(&pad, eng.fft_size(), &mut [], |f| {
                 fx.push(f.spectra, f.time);
                 ms.push(f.spectra);
+                if let Some(r) = rv.as_mut() {
+                    r.push(f.spectra);
+                }
             });
             let features = fx.finish();
             let classes = classify(&features, vad);
-            (Some(features), classes, Some(ms.profile()))
+            (
+                Some(features),
+                classes,
+                Some(ms.profile()),
+                rv.filter(|r| r.frames() > 0).map(ReverbAnalyzer::finish),
+            )
         }
-        None => (None, Vec::new(), None),
+        None => (None, Vec::new(), None, None),
     };
 
     let dc_dbfs = sums
@@ -360,6 +378,7 @@ fn analysis_pass(
         features,
         classes,
         minstat,
+        reverb,
     })
 }
 
@@ -414,6 +433,7 @@ fn base_report(
         dc_offset_dbfs: a.dc_dbfs.clone(),
         denoise: None,
         ai_denoise: None,
+        dereverb: None,
         hum: hum_report(a),
         sync_check: None,
         highpass_hz: None,
@@ -446,6 +466,7 @@ fn needs_analysis(settings: &Settings) -> bool {
         || settings.leveler.active()
         || settings.compressor.active()
         || settings.gate.enabled
+        || settings.dereverb.enabled
 }
 
 /// Braucht die Einstellung die Sprach-Referenz bzw. Leveler-Kurve?
@@ -482,6 +503,8 @@ struct Planned {
     /// Leveler-Kurve (flach, wenn der Leveler aus ist) samt Sprach-Referenz;
     /// vorhanden, wenn Leveler, Kompressor oder Pausen-Absenkung sie brauchen.
     leveler: Option<LevelerCurve>,
+    /// Verlauf der Enthallung (nur mit Enthallung).
+    reverb: Option<ReverbPlan>,
 }
 
 /// Pass 1, Profilentscheidung und Leveler-Kurve, gemeinsam für analyze/process/learn.
@@ -536,7 +559,16 @@ fn analyze_and_plan(
         }
         _ => None,
     };
-    Ok(Planned { a, noise, leveler })
+    let reverb = match (&a.reverb, settings.dereverb.enabled) {
+        (Some(r), true) => Some(plan_reverb(r, &settings.dereverb)),
+        _ => None,
+    };
+    Ok(Planned {
+        a,
+        noise,
+        leveler,
+        reverb,
+    })
 }
 
 fn leveler_warnings(curve: &LevelerCurve) -> Vec<String> {
@@ -558,7 +590,12 @@ pub fn analyze_file(
     let started = Instant::now();
     let mut src = open(&prepare_input(path, cancel)?, settings)?;
     progress.file_started(id, src.total_frames(), 1);
-    let Planned { a, noise, leveler } = analyze_and_plan(
+    let Planned {
+        a,
+        noise,
+        leveler,
+        reverb,
+    } = analyze_and_plan(
         src.as_mut(),
         path,
         settings,
@@ -578,7 +615,11 @@ pub fn analyze_file(
     if let Some(c) = &leveler {
         warnings.extend(leveler_warnings(c));
     }
+    if let Some(p) = &reverb {
+        warnings.extend(p.warnings.clone());
+    }
     let mut r = base_report(path, &a, started.elapsed(), warnings);
+    r.dereverb = reverb.map(|p| p.report);
     r.denoise = denoise;
     r.leveler = leveler.map(|c| c.stats);
     r.knock = knock_report(&a, settings);
@@ -775,20 +816,25 @@ fn denoise_params(d: &DenoiseSettings) -> DenoiseParams {
 
 fn new_denoise_stage(
     a: &InputAnalysis,
-    power: &[Vec<f32>],
+    power: Option<&[Vec<f32>]>,
     d: &DenoiseSettings,
     knock: Option<&[f32]>,
+    reverb: Option<&ReverbPlan>,
 ) -> DenoiseStage {
     let fft = fft_size_for(d, a.spec.sample_rate);
-    let stage = DenoiseStage::new(
+    let mut stage = DenoiseStage::new(
+        a.spec.channels as usize,
         power,
         fft,
         a.spec.sample_rate,
         denoise_params(d),
         a.classes.clone(),
     );
-    match knock {
-        Some(k) => stage.with_knock(k, knock_bin_weights(a.spec.sample_rate, fft)),
+    if let Some(k) = knock {
+        stage = stage.with_knock(k, knock_bin_weights(a.spec.sample_rate, fft));
+    }
+    match reverb {
+        Some(r) => stage.with_dereverb(r, a.spec.sample_rate),
         None => stage,
     }
 }
@@ -799,6 +845,7 @@ struct PreGain<'a> {
     a: &'a InputAnalysis,
     noise_power: Option<&'a [Vec<f32>]>,
     knock: Option<&'a [f32]>,
+    reverb: Option<&'a ReverbPlan>,
     d: &'a DenoiseSettings,
     curve: Option<&'a LevelerStage>,
     compressor: Option<CompressorParams>,
@@ -807,8 +854,16 @@ struct PreGain<'a> {
 
 impl PreGain<'_> {
     fn denoise_stage(&self) -> Option<DenoiseStage> {
-        self.noise_power
-            .map(|p| new_denoise_stage(self.a, p, self.d, self.knock))
+        if self.noise_power.is_none() && self.reverb.is_none() {
+            return None;
+        }
+        Some(new_denoise_stage(
+            self.a,
+            self.noise_power,
+            self.d,
+            self.knock,
+            self.reverb,
+        ))
     }
 
     fn compressor(&self) -> Option<Compressor> {
@@ -1094,6 +1149,8 @@ struct PreparedFile {
     ai: Option<AiDenoiseReport>,
     /// Störgeräusch-Absenkung je Frame (dB), falls aktiv.
     knock_gain: Option<Vec<f32>>,
+    /// Verlauf der Enthallung, falls aktiv.
+    reverb: Option<ReverbPlan>,
     /// Leveler-Kurve (flach, wenn der Leveler aus ist); Grundlage der
     /// Gain-Stufe vor der Normalisierung.
     curve: Option<LevelerCurve>,
@@ -1241,6 +1298,7 @@ fn prepare(
         mut a,
         noise,
         leveler: curve,
+        reverb,
     } = analyze_and_plan(
         src.as_mut(),
         input,
@@ -1264,6 +1322,9 @@ fn prepare(
     }
     let mut denoise_report = None;
     let mut noise_power = None;
+    if let Some(p) = &reverb {
+        warnings.extend(p.warnings.clone());
+    }
     if let Some(p) = noise.filter(|_| d.enabled) {
         warnings.extend(p.warnings);
         let mut rep = p.report;
@@ -1328,6 +1389,7 @@ fn prepare(
 
     // ---- Pass 2: Lautheit (und Pausenpegel) vor dem Normalisierungs-Gain
     let any_stage = noise_power.is_some()
+        || reverb.is_some()
         || leveler_active
         || compressor.is_some()
         || deesser.is_some()
@@ -1345,6 +1407,7 @@ fn prepare(
             a: &a,
             noise_power: noise_power.as_deref(),
             knock: knock_gain.as_deref(),
+            reverb: reverb.as_ref(),
             d,
             curve: level_stage.as_ref(),
             compressor,
@@ -1410,6 +1473,7 @@ fn prepare(
         denoise_report,
         ai: None,
         knock_gain,
+        reverb,
         curve,
         leveler_active,
         gate,
@@ -1510,6 +1574,7 @@ fn render_pass(
         a,
         noise_power: prep.noise_power.as_deref(),
         knock: prep.knock_gain.as_deref(),
+        reverb: prep.reverb.as_ref(),
         d,
         curve: curve.as_ref(),
         compressor: prep.compressor,
@@ -2010,6 +2075,7 @@ fn render(
     let mut report = base_report(&prep.input, &prep.a, prep.busy + started.elapsed(), all);
     report.denoise = denoise_report;
     report.ai_denoise = prep.ai.clone();
+    report.dereverb = prep.reverb.as_ref().map(|r| r.report.clone());
     report.leveler = prep
         .curve
         .as_ref()

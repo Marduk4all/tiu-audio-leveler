@@ -12,6 +12,7 @@ categories.workspace = true
 authors.workspace = true
 
 [dependencies]
+realfft.workspace = true
 tiu-audio-leveler-io.workspace = true
 
 [lints]

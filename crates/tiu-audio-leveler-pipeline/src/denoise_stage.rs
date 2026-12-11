@@ -1,6 +1,7 @@
 //! Rauschreduktion als Streaming-Stufe (STFT + Denoiser) mit Statistik je
 //! Frame-Klasse aus Pass 1.
 
+use crate::dereverb_stage::{DereverbRuntime, ReverbPlan};
 use tiu_audio_leveler_analysis::{FrameClass, power_scale};
 use tiu_audio_leveler_dsp::{DenoiseParams, SpectralDenoiser, StftEngine};
 
@@ -42,7 +43,9 @@ impl DenoiseStats {
 
 pub struct DenoiseStage {
     engine: StftEngine,
-    denoiser: SpectralDenoiser,
+    /// `None`, wenn nur die Enthallung läuft.
+    denoiser: Option<SpectralDenoiser>,
+    dereverb: Option<DereverbRuntime>,
     classes: Vec<FrameClass>,
     channels: usize,
     pub stats: DenoiseStats,
@@ -53,17 +56,18 @@ pub struct DenoiseStage {
 
 impl DenoiseStage {
     pub fn new(
-        noise_power: &[Vec<f32>],
+        channels: usize,
+        noise_power: Option<&[Vec<f32>]>,
         fft_size: usize,
         sample_rate: u32,
         params: DenoiseParams,
         classes: Vec<FrameClass>,
     ) -> Self {
-        let channels = noise_power.len();
         let engine = StftEngine::new(channels, fft_size, true);
         let hop_s = engine.hop() as f64 / sample_rate as f64;
         DenoiseStage {
-            denoiser: SpectralDenoiser::new(noise_power, hop_s, params),
+            denoiser: noise_power.map(|p| SpectralDenoiser::new(p, hop_s, params)),
+            dereverb: None,
             engine,
             classes,
             channels,
@@ -79,6 +83,18 @@ impl DenoiseStage {
         if gain_db.iter().any(|g| *g < 0.0) {
             self.knock = Some((gain_db.to_vec(), weights));
         }
+        self
+    }
+
+    /// Enthallung nach der Rauschreduktion im selben STFT-Frame (keine Zusatzlatenz).
+    pub fn with_dereverb(mut self, plan: &ReverbPlan, sample_rate: u32) -> Self {
+        let hop_s = self.engine.hop() as f64 / sample_rate as f64;
+        self.dereverb = Some(DereverbRuntime::new(
+            plan,
+            self.channels,
+            self.engine.bins(),
+            hop_s,
+        ));
         self
     }
 
@@ -100,6 +116,7 @@ impl DenoiseStage {
         let DenoiseStage {
             engine,
             denoiser,
+            dereverb,
             classes,
             stats,
             knock,
@@ -125,7 +142,9 @@ impl DenoiseStage {
                     .sum()
             };
             let before = energy(f.spectra);
-            denoiser.process(f.spectra);
+            if let Some(d) = denoiser.as_mut() {
+                d.process(f.spectra);
+            }
             if let Some((gains, weights)) = knock.as_ref()
                 && let Some(&g) = gains.get(f.index as usize)
                 && g < 0.0
@@ -141,6 +160,10 @@ impl DenoiseStage {
                 }
             }
             let after = energy(f.spectra);
+            // Enthallung nach den Statistiken: Sie gehören der Rauschreduktion.
+            if let Some(r) = dereverb.as_mut() {
+                r.process(f.index as usize, f.spectra);
+            }
             match class {
                 FrameClass::Pause if before > 0.0 && after > 0.0 => {
                     stats.pause_level_db.push((10.0 * before.log10()) as f32);
