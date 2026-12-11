@@ -28,7 +28,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel]
+        # Kein Apple-Silicon-Image: GitHub teilte macos-latest oft keinen Runner zu und
+        # macos-14 wird hier nicht angeboten. Apple Silicon: scripts/check-local.sh.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
