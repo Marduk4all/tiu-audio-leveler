@@ -4879,6 +4879,7 @@ dependencies = [
 name = "tiu-audio-leveler-testkit"
 version = "0.5.2"
 dependencies = [
+ "realfft",
  "tiu-audio-leveler-io",
 ]
 

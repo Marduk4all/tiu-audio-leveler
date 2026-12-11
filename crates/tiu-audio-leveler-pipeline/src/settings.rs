@@ -12,6 +12,7 @@ pub struct Settings {
     pub highpass: HighpassSettings,
     pub denoise: DenoiseSettings,
     pub knock: KnockSettings,
+    pub dereverb: DereverbSettings,
     pub leveler: LevelerSettings,
     pub gate: GateSettings,
     pub compressor: CompressorSettings,
@@ -373,6 +374,54 @@ impl Default for ProfileSettings {
     }
 }
 
+/// Enthallung (De-Reverb): unterdrückt den späten Nachhall des Raumes.
+///
+/// Im Modus `auto` erkennt die Analyse die Nachhallzeit (T60) aus den
+/// Sprachausklängen und regelt die Stärke über die Zeit: trockenes Material
+/// bleibt unberührt, hallige Stellen werden bearbeitet, Raumwechsel werden
+/// nachgeführt. Im Modus `always` gilt die Stärke durchgehend.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DereverbSettings {
+    pub enabled: bool,
+    pub mode: DereverbMode,
+    pub preset: DereverbPreset,
+    /// Stärke 0–1,3 (0–130 %); über 1 wird überschossen.
+    pub amount: f64,
+    /// Feste Nachhallzeit in Sekunden; 0 = aus der Aufnahme erkennen.
+    pub t60_s: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DereverbMode {
+    /// Die Analyse entscheidet über Einsatz und Stärke.
+    Auto,
+    /// Durchgehend mit der eingestellten Stärke.
+    Always,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DereverbPreset {
+    Mild,
+    Medium,
+    Strong,
+}
+
+impl Default for DereverbSettings {
+    fn default() -> Self {
+        DereverbSettings {
+            // Wie jede neue Stufe zunächst Opt-in: bestehende Ergebnisse bleiben gleich.
+            enabled: false,
+            mode: DereverbMode::Auto,
+            preset: DereverbPreset::Medium,
+            amount: 1.0,
+            t60_s: 0.0,
+        }
+    }
+}
+
 /// Adaptiver Leveler (gleicht unterschiedlich laute Sprecher/Phrasen an).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -685,6 +734,7 @@ impl Settings {
             highpass: HighpassSettings::default(),
             denoise: DenoiseSettings::default(),
             knock: KnockSettings::default(),
+            dereverb: DereverbSettings::default(),
             leveler: LevelerSettings::default(),
             gate: GateSettings::default(),
             compressor: CompressorSettings::default(),
@@ -902,6 +952,13 @@ impl Settings {
         }
         if !(0.0..=1.0).contains(&pr.min_confidence) {
             return Err("denoise.profile.min_confidence muss zwischen 0 und 1 liegen".into());
+        }
+        let r = &self.dereverb;
+        if !(0.0..=1.3).contains(&r.amount) {
+            return Err("dereverb.amount muss zwischen 0 und 1,3 liegen (0–130 %)".into());
+        }
+        if r.t60_s != 0.0 && !(0.1..=3.0).contains(&r.t60_s) {
+            return Err("dereverb.t60_s muss 0 (automatisch) oder 0,1–3 s sein".into());
         }
         let v = &self.leveler;
         if !(0.0..=1.3).contains(&v.strength) {

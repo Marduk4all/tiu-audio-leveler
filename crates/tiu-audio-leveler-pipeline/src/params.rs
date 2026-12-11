@@ -73,11 +73,12 @@ macro_rules! p {
 }
 
 /// Gruppen in Reihenfolge der Kette.
-pub const PARAM_GROUPS: [&str; 11] = [
+pub const PARAM_GROUPS: [&str; 12] = [
     "Brummfilter",
     "Hochpass",
     "Rauschreduktion",
     "Knackser",
+    "Enthallung",
     "Leveler",
     "Pausen-Absenkung",
     "Kompressor",
@@ -318,6 +319,57 @@ pub const PARAMS: &[ParamSpec] = &[
         float(-30.0, -5.0, "dB", 1),
         false,
         "Sprachband so weit unter den Tiefen ⇒ Störgeräusch. Höher erkennt mehr, riskiert aber tiefe Sprachlaute."
+    ),
+    // ---- Enthallung
+    p!(
+        "dereverb.enabled",
+        "Enthallung",
+        "Enthallung an",
+        ParamKind::Bool,
+        true,
+        "Unterdrückt den späten Nachhall des Raumes (Hallfahnen nach Wörtern). Im Modus „automatisch“ erkennt die Analyse, wo und wie stark Hall vorliegt."
+    ),
+    p!(
+        "dereverb.mode",
+        "Enthallung",
+        "Modus",
+        ParamKind::Choice(&[("auto", "automatisch"), ("always", "durchgehend")]),
+        true,
+        "Automatisch: Die Stufe schaltet sich je nach erkanntem Hall ein und aus, trockene Stellen bleiben unberührt. Durchgehend: Die Stärke gilt für die ganze Datei."
+    ),
+    p!(
+        "dereverb.preset",
+        "Enthallung",
+        "Wirkung",
+        ParamKind::Choice(&[
+            ("mild", "schonend"),
+            ("medium", "mittel"),
+            ("strong", "stark")
+        ]),
+        true,
+        "Schonend greift wenig in die Sprache ein. Stark entfernt Hallfahnen fast ganz, senkt aber den Sprachpegel um einige dB und kann hörbar eingreifen."
+    ),
+    p!(
+        "dereverb.amount",
+        "Enthallung",
+        "Stärke",
+        ParamKind::Float {
+            min: 0.0,
+            max: 1.3,
+            unit: "%",
+            decimals: 0,
+            percent: true,
+        },
+        true,
+        "100 % = Wirkung der gewählten Stufe. Über 100 % wird überschossen: Die Absenkung wird tiefer, auch unter der Grenze der Stufe. Höher entfernt mehr Hall, klingt aber trockener und künstlicher."
+    ),
+    p!(
+        "dereverb.t60_s",
+        "Enthallung",
+        "Nachhallzeit",
+        float(0.0, 3.0, "s", 2),
+        false,
+        "0 = aus der Aufnahme erkennen. Ein fester Wert (ab 0,1 s) überschreibt die Erkennung, etwa wenn sie bei sehr kurzem oder verrauschtem Material danebenliegt."
     ),
     // ---- Leveler
     p!(

@@ -5,7 +5,7 @@
 TIU Audio Leveler (Oberfläche) bzw. `tiu-audio-leveler` (Kommandozeile) bearbeitet Sprachaufnahmen im Stapel, offline und ohne weitere Installation:
 
 ```
-Brummfilter → Hochpass → Rauschreduktion + Knackser-Absenkung → Leveler (+ Pausen-Absenkung)
+Brummfilter → Hochpass → Rauschreduktion + Knackser-Absenkung → Enthallung → Leveler (+ Pausen-Absenkung)
          → Kompressor → De-Esser → Loudness-Normalisierung → True-Peak-Limiter → Ausgabe
 ```
 
@@ -14,6 +14,7 @@ Brummfilter → Hochpass → Rauschreduktion + Knackser-Absenkung → Leveler (+
 - **Rauschreduktion:** Das Rauschprofil wird automatisch aus den ruhigsten Sprechpausen jeder Datei bestimmt und spektral abgezogen.
 - **KI-Rauschminderung (Standard, `--spectral` schaltet auf die spektrale um):** DeepFilterNet3 arbeitet statt der spektralen Rauschreduktion und entfernt auch kurze Störgeräusche (Tastatur, Klicks) und wechselndes Rauschen. Etwa 10-fache Echtzeit je Kern, nur für Sprache, das Ergebnis kann sich zwischen Prozessoren in den letzten Bits unterscheiden. Siehe „KI-Rauschminderung“ unten.
 - **Knackser-Absenkung:** Erkennt Griffgeräusche und Knackser (tieffrequente Störungen ohne Sprachanteil) und senkt dort die Tiefen ab. Der Leveler hebt sie nicht an.
+- **Enthallung** (optional, Default aus): Unterdrückt den späten Nachhall des Raumes (Hallfahnen nach Wörtern). Im Modus `auto` erkennt die Analyse die Nachhallzeit aus den Sprachausklängen und regelt die Stärke über die Zeit: trockene Stellen bleiben unberührt, hallige werden bearbeitet, Raumwechsel werden nachgeführt. Die Stärke lässt sich über 100 % hinaus überschießen (bis 130 %). Am wirksamsten bei Hallfahnen in Pausen und Wortenden; Hall während der Sprache lässt sich mit einem Mikrofon kaum trennen. Mit der Stärke sinkt der Sprachpegel um einige dB (der Leveler gleicht das aus), und die Sprache klingt trockener.
 - **Leveler:** Gleicht unterschiedlich laute Sprecher und Phrasen an. Die Gain-Wechsel liegen in den Pausen, Pausen werden nicht angehoben.
 - **Pausen-Absenkung** (optional, Default aus): Senkt Sprechpausen auf einen Zielpegel ab.
 - **Kompressor:** Fängt kurze laute Stellen (Lachen, Ausrufe) sanft ab, bevor der Limiter hart begrenzen muss.
@@ -146,6 +147,9 @@ Eingaben können einzelne Audiodateien und Ordner sein (Formate: Abschnitt 9). M
 | `--spectral` | spektrale Rauschreduktion statt der KI (schneller) |
 | `--ai-reduction-db <dB>` | stärkste Absenkung der KI, 6–100 (Default 60; 100 = unbegrenzt); kleiner klingt natürlicher |
 | `--ai-mode <modus>` | Umschaltverhalten der KI: `smooth` (Default, nie „nichts tun“), `auto` (Modell entscheidet), `full` (immer volle Verarbeitung, auch in Pausen), `gain-only` (immer nur Gain-Stufe); hilft gegen Abgehacktes |
+| `--dereverb auto\|always\|off` | Enthallung (Default aus): `auto` erkennt den Hall und regelt die Stärke über die Zeit, `always` wirkt durchgehend |
+| `--dereverb-preset mild\|medium\|strong` | Wirkung der Enthallung (Default `medium`) |
+| `--dereverb-strength <0–130>` | Stärke der Enthallung in Prozent (Default 100, über 100 überschossen); schaltet die Enthallung im Modus `auto` ein |
 | `--leveler-strength <0–130>` | Stärke des Levelers in Prozent (Default 100, Preset `podcast-kraeftig` 130, über 100 überkorrigiert) |
 | `--highpass <Hz>` | Hochpass-Frequenz (Default 70) |
 | `--knock-reduction <dB>` | Absenkung der Tiefen in Knacksern (Default 15; 0 = nur erkennen) |
@@ -323,6 +327,11 @@ tiu-audio-leveler process a.wav -o fertig/ --set denoise.reduction_db=15 --set l
 | `knock.enabled` | `true` | | Knackser/Griffgeräusche erkennen |
 | `knock.max_speech_to_low_db` | −15 | −30 … −5 | Sprachband (300–3400 Hz) so weit unter den Tiefen (20–300 Hz) ⇒ Störgeräusch |
 | `knock.reduction_db` | 15 | 0–40 | Absenkung der Tiefen in Knacksern; 0 = nur erkennen |
+| `dereverb.enabled` | `false` | | Enthallung an/aus |
+| `dereverb.mode` | `auto` | `auto`, `always` | `auto`: Hall wird erkannt, Stärke folgt dem Raum; `always`: durchgehend |
+| `dereverb.preset` | `medium` | `mild`, `medium`, `strong` | Wirkung: schonend, mittel, stark (Hallfahnen fast weg, aber hörbarer Eingriff und niedrigerer Sprachpegel) |
+| `dereverb.amount` | 1 | 0–1,3 | Stärke (1 = 100 %); über 1 wird überschossen: tiefere Absenkung, trockenerer Klang |
+| `dereverb.t60_s` | 0 | 0 oder 0,1–3 | feste Nachhallzeit in Sekunden; 0 = aus der Aufnahme erkennen |
 | `leveler.enabled` | `true` | | Leveler an/aus |
 | `leveler.strength` | 1,0 (kräftig: 1,3) | 0–1,3 | 0 = keine Wirkung, 1 = volle Angleichung, darüber Überkorrektur |
 | `leveler.max_boost_db` | 20 | 0–20 | größte Anhebung |

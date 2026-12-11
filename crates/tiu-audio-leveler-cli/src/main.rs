@@ -4,7 +4,7 @@ mod args;
 mod ui;
 
 use anyhow::{Context, Result, bail};
-use args::{Cli, Command, PresetCmd, ProcessArgs, ProfileCmd};
+use args::{Cli, Command, DereverbArg, PresetCmd, ProcessArgs, ProfileCmd};
 use clap::Parser;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -15,9 +15,9 @@ use tiu_audio_leveler_cli::summary::{
     self, FileOutcome, JsonMeta, print_album, print_summary, write_json,
 };
 use tiu_audio_leveler_pipeline::{
-    CancelToken, DenoiseEngine, JobOptions, Metadata, NoProgress, PRESET_NAMES, ProgressSink,
-    Settings, analyze_file, learn_profile, load_profile, preset_description, run_batch,
-    save_profile,
+    CancelToken, DenoiseEngine, DereverbMode, JobOptions, Metadata, NoProgress, PRESET_NAMES,
+    ProgressSink, Settings, analyze_file, learn_profile, load_profile, preset_description,
+    run_batch, save_profile,
 };
 
 const EXIT_FAILURES: u8 = 1;
@@ -311,6 +311,32 @@ fn cmd_process(a: ProcessArgs, quiet: bool) -> Result<u8> {
             bail!("--leveler-strength muss zwischen 0 und 130 liegen");
         }
         settings.leveler.strength = p / 100.0;
+    }
+    if let Some(m) = a.dereverb {
+        match m {
+            DereverbArg::Off => settings.dereverb.enabled = false,
+            DereverbArg::Auto => {
+                settings.dereverb.enabled = true;
+                settings.dereverb.mode = DereverbMode::Auto;
+            }
+            DereverbArg::Always => {
+                settings.dereverb.enabled = true;
+                settings.dereverb.mode = DereverbMode::Always;
+            }
+        }
+    }
+    if let Some(p) = a.dereverb_preset {
+        settings.dereverb.preset = p.into();
+    }
+    if let Some(p) = a.dereverb_strength {
+        if !(0.0..=130.0).contains(&p) {
+            bail!("--dereverb-strength muss zwischen 0 und 130 liegen");
+        }
+        // Nur eine Stärke angegeben: Enthallung im Automatikmodus einschalten.
+        if a.dereverb.is_none() {
+            settings.dereverb.enabled = true;
+        }
+        settings.dereverb.amount = p / 100.0;
     }
     settings.validate().map_err(anyhow::Error::msg)?;
 

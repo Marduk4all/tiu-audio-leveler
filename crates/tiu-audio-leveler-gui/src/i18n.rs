@@ -72,6 +72,7 @@ fn group_en(de: &str) -> Option<&'static str> {
         "Hochpass" => "High-pass",
         "Rauschreduktion" => "Noise reduction",
         "Knackser" => "Handling noise",
+        "Enthallung" => "Dereverb",
         "Leveler" => "Leveler",
         "Pausen-Absenkung" => "Pause gate",
         "Kompressor" => "Compressor",
@@ -97,6 +98,10 @@ fn choice_en(de: &str) -> Option<&'static str> {
         "Mittel" => "mean",
         "Median" => "median",
         "automatisch" => "automatic",
+        "durchgehend" => "always on",
+        "schonend" => "gentle",
+        "mittel" => "medium",
+        "stark" => "strong",
         "erkannte" => "detected",
         "alle bis 1 kHz" => "all up to 1 kHz",
         "50 Hz" => "50 Hz",
@@ -150,6 +155,26 @@ fn param_en(key: &str) -> Option<(&'static str, &'static str)> {
         "hum.bandwidth_hz" => (
             "Filter width",
             "Width of each notch. Wider = tolerates drifting hum, removes more of the signal.",
+        ),
+        "dereverb.enabled" => (
+            "Dereverb on",
+            "Suppresses the late reverberation of the room (reverb tails after words). In automatic mode the analysis detects where and how strongly reverb is present.",
+        ),
+        "dereverb.mode" => (
+            "Mode",
+            "Automatic: the stage switches on and off with the detected reverb; dry passages stay untouched. Always on: the strength applies to the whole file.",
+        ),
+        "dereverb.preset" => (
+            "Effect",
+            "Gentle intervenes little in the speech. Strong removes reverb tails almost completely, but lowers the speech level by a few dB and can be audible.",
+        ),
+        "dereverb.amount" => (
+            "Strength",
+            "100 % = effect of the chosen level. Above 100 % it overshoots: the reduction gets deeper, even below the level's limit. Higher removes more reverb, but sounds drier and more artificial.",
+        ),
+        "dereverb.t60_s" => (
+            "Reverb time",
+            "0 = detect from the recording. A fixed value (from 0.1 s) overrides the detection, e.g. if it is off for very short or noisy material.",
         ),
         "highpass.enabled" => (
             "High-pass on",

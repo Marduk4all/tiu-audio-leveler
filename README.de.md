@@ -79,10 +79,11 @@ Es gibt das Programm als **Desktop-App** (macOS, Windows, Linux) und als **Komma
 | **Sicher** | Verändert nie die Originale, schreibt keine halbfertigen Dateien, liefert bei gleicher Eingabe byte-identische Ergebnisse und verarbeitet auch stundenlange Dateien mit nahezu konstantem Speicherbedarf. |
 | **Formate** | Eingabe: WAV/RF64, MP3, M4A/AAC/ALAC, FLAC, OGG Vorbis, Opus, AIFF. Ausgabe: WAV, FLAC, MP3, Opus eingebaut; AAC (M4A) braucht ein installiertes `ffmpeg`. |
 | **Metadaten** | Titel, Autor, Album, Cover usw. werden übernommen und lassen sich ändern. |
+| **Enthallung** (optional) | Unterdrückt den späten Nachhall des Raumes. Im Automatikmodus wird die Nachhallzeit aus den Sprachausklängen erkannt und die Stärke folgt dem Raum über die Zeit: trockene Stellen bleiben unberührt. Drei Stufen, Stärke bis 130 %. |
 | **Brummfilter** | Erkennt 50/60-Hz-Netzbrummen und entfernt es mit schmalen Filtern, nur wenn Brummen gefunden wird. Optional alle Obertöne bis 1 kHz; keine Einschwing- oder Ausklang-Artefakte an den Dateirändern. |
 | **Synchronitätsprüfung** | Nach jedem Export wird das Ergebnis samplegenau gegen das Original gemessen. Versatz oder Drift lösen eine Warnung aus; das Ergebnis steht auch im JSON-Report. |
 
-**Verarbeitungskette:** KI-Rauschminderung (oder spektrale Rauschreduktion + Knackser-Absenkung) → Brummfilter → Hochpass → Leveler (+ Pausen-Absenkung) → Kompressor → De-Esser (optional) → Lautheitsnormalisierung → True-Peak-Limiter.
+**Verarbeitungskette:** KI-Rauschminderung (oder spektrale Rauschreduktion + Knackser-Absenkung) → Brummfilter → Hochpass → Enthallung (optional) → Leveler (+ Pausen-Absenkung) → Kompressor → De-Esser (optional) → Lautheitsnormalisierung → True-Peak-Limiter.
 
 ### Lautheitsziele im Überblick
 

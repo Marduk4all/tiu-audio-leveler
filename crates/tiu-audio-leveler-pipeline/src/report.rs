@@ -172,6 +172,7 @@ pub struct FileReport {
     /// KI-Rauschminderung, wenn das Verfahren „ai“ gewählt ist.
     pub ai_denoise: Option<AiDenoiseReport>,
     pub knock: Option<KnockReport>,
+    pub dereverb: Option<DereverbReport>,
     pub leveler: Option<LevelerStats>,
     pub gate: Option<GateReport>,
     pub compressor: Option<CompressorReport>,
@@ -271,4 +272,24 @@ pub struct CompressorReport {
     pub max_gain_reduction_db: f64,
     /// Anteil der Zeit mit ≥ 0,5 dB Absenkung (0–1).
     pub active_fraction: f64,
+}
+
+/// Enthallung: erkannter Raum und Wirkung.
+#[derive(Debug, Clone, Serialize)]
+pub struct DereverbReport {
+    /// `auto` oder `always`.
+    pub mode: String,
+    pub preset: String,
+    /// Eingestellte Stärke (1 = 100 %).
+    pub amount: f64,
+    /// Nachhallzeit T60 in Sekunden (erkannt oder fest eingestellt).
+    pub t60_s: Option<f64>,
+    /// Konfidenz der Erkennung (0–1).
+    pub confidence: Option<f64>,
+    /// Zahl der ausgewerteten Abklingphasen.
+    pub decay_phases: usize,
+    /// Anteil der Zeit mit spürbarer Wirkung (Stärke ≥ 5 %, 0–1).
+    pub active_fraction: f64,
+    /// Mittlere wirksame Stärke über die Datei (1 = 100 %).
+    pub mean_strength: f64,
 }
