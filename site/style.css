@@ -230,6 +230,8 @@ footer p { margin: 0 0 10px; }
 @media (max-width: 560px) { .claim .to { font-size: 22vw; } .readout { grid-template-columns: 1fr 1fr; } .tracks .wave svg { height: 210px; } }
 
 .hl { max-width: none; background: var(--tint); border-block: 3px solid var(--accent); padding-inline: max(24px, calc((100vw - 1280px) / 2 + 24px)); }
+.ledger td code { white-space: nowrap; }
+.body h3 { margin: 32px 0 8px; font-size: 1.15rem; }
 .tag { display: inline-block; font: 700 13px var(--mono); background: var(--accent); color: #fff; padding: 3px 10px; margin: 0 0 12px; }
 .head > .tag { color: #fff; }
 .figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 20px; margin: 0 0 24px; }

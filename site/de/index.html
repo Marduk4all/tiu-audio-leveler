@@ -60,6 +60,8 @@
     "mainEntity": [
       { "@type": "Question", "name": "macOS lässt die App nicht öffnen. Wie gebe ich sie frei?",
         "acceptedAnswer": { "@type": "Answer", "text": "TIU Audio Leveler ist nicht von Apple notarisiert, deshalb blockiert macOS es beim ersten Start. Einmal freigeben: App öffnen, Warnung mit Fertig schließen, dann unter Systemeinstellungen → Datenschutz & Sicherheit auf Dennoch öffnen klicken und mit Passwort bestätigen (bis macOS 14: Rechtsklick auf die App → Öffnen → Öffnen). Oder im Terminal: xattr -dr com.apple.quarantine \"/Applications/TIU Audio Leveler.app\"" } },
+      { "@type": "Question", "name": "Welches Preset nehme ich für Musik oder einen Konzertmitschnitt?",
+        "acceptedAnswer": { "@type": "Answer", "text": "music-live. Es filtert nur Rumpeln, normalisiert auf -16 LUFS und begrenzt Spitzen. Die Sprach-Presets verändern Klang und Dynamik von Musik." } },
       { "@type": "Question", "name": "Verlassen meine Aufnahmen den Computer?",
         "acceptedAnswer": { "@type": "Answer", "text": "Nein. Alles läuft offline. Kein Konto, kein Upload, keine Telemetrie." } },
       { "@type": "Question", "name": "Ist TIU Audio Leveler kostenlos?",
@@ -72,9 +74,10 @@
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="./"><img src="../images/icon-256.png" alt="" width="72" height="72"><span>TIU Audio Leveler <small><span class="dash">– </span>Intelligenter Sprachausgleich</small></span></a>
+    <a class="brand" href="./"><img src="../images/icon-256.png" alt="" width="72" height="72"><span>TIU Audio Leveler <small><span class="dash">– </span>Smart Voice Leveling</small></span></a>
     <nav aria-label="Hauptmenü">
       <a href="#core">Verfahren</a>
+      <a href="#presets">Presets</a>
       <a href="#start">Download</a>
       <a href="#faq">Fragen</a>
       <details class="more">
@@ -153,12 +156,36 @@
     <li><strong>Brummen und Rumpeln</strong>Brummfilter (50/60 Hz und Obertöne) und Hochpass.</li>
     <li><strong>Knackser und Pausen</strong>Senkt Griffgeräusche und Knackser ab; optionale Pausen-Absenkung für einen dichten Klang.</li>
     <li><strong>Kompressor</strong>Sanfte Dynamikbearbeitung.</li>
+    <li><strong>Acht Presets und ein Assistent</strong>Podcast, Mono, kräftig, Rundfunk, nur KI-Rauschen, Enthallung, Video/Outdoor und Musik/Live, jedes mit klarem „tut / tut nicht“. Ein Assistent schlägt aus ein paar Fragen Einstellungen vor.</li>
     <li><strong>Viele Formate</strong>Eingang: WAV, MP3, M4A/AAC, FLAC, Opus, AIFF. Ausgang: WAV, FLAC, MP3, Opus; AAC mit ffmpeg.</li>
     <li><strong>Metadaten bleiben</strong>Tags, Cover, BWF bext, iXML und Cue-Marker werden übernommen.</li>
     <li><strong>Vor dem Export anhören</strong>A/B-Vorschau mit Wellenformen und Mix-Regler; der Export ist genau das, was du hörst.</li>
     <li><strong>Sicher und exakt</strong>Originale bleiben unangetastet. Gleiche Eingabe, gleiche Ausgabe. Eine Synchronitätsprüfung misst jedes Ergebnis gegen das Original.</li>
     <li><strong>App und Kommandozeile</strong>Desktop-App für macOS, Windows und Linux und ein Kommandozeilenprogramm. Kein Konto, keine Telemetrie.</li>
   </ul></div>
+</section>
+
+<section class="row hl" id="presets" aria-labelledby="h-presets">
+  <div class="head"><p class="tag">Neu in 0.6</p><h2 id="h-presets">Acht Presets, jedes sagt, was es tut und was nicht</h2><p>Nimm das Preset, das zu deiner Aufnahme passt. Jedes ist ein Ausgangspunkt: Alle Regler bleiben einstellbar, eigene Presets lassen sich speichern.</p></div>
+  <div class="body scroll"><table class="ledger">
+      <thead><tr><th scope="col">Preset</th><th scope="col">Für</th><th scope="col">Tut</th><th scope="col">Tut nicht</th></tr></thead>
+      <tbody>
+        <tr><td><code>podcast-natural</code></td><td>Eine Stimme, Standard</td><td>KI-Rauschminderung, Brummfilter, Hochpass 70 Hz, Leveler 100 %, leichte Kompression, −16 LUFS</td><td>Keine Enthallung, kein De-Esser; Pausen bleiben natürlich</td></tr>
+        <tr><td><code>podcast-mono</code></td><td>Mono-Dateien</td><td>Wie podcast-natural, aber −19 LUFS (gleich laut wie Stereo mit −16)</td><td>Mischt Stereo nicht selbst auf Mono</td></tr>
+        <tr><td><code>podcast-punchy</code></td><td>Dichte, präsente Stimme</td><td>Pausen fast still (−60 dBFS), Leveler 130 %, Kompressor 60 %, Hochpass 80 Hz</td><td>Weniger Raumton, weniger natürlich; keine Enthallung</td></tr>
+        <tr><td><code>broadcast-r128</code></td><td>Radio und Fernsehen</td><td>Gleiche Bearbeitung wie podcast-natural mit −23 LUFS (EBU R128)</td><td>Keine Pausen-Absenkung, kein De-Esser</td></tr>
+        <tr><td><code>ai-denoise-only</code></td><td>Nur Rauschen aufräumen</td><td>KI-Rauschminderung, dazu Brummfilter bei erkanntem Brummen</td><td>Kein Leveler, Kompressor, keine Normalisierung, kein Hochpass: Pegel, Dynamik und Klang bleiben</td></tr>
+        <tr><td><code>room-dereverb</code></td><td>Wohnung, Büro, halliger Raum</td><td>podcast-natural plus automatische Enthallung (mittel)</td><td>Stimme klingt etwas trockener; nicht für Musik</td></tr>
+        <tr><td><code>video-outdoor</code></td><td>Handy- und Außenaufnahmen</td><td>Hochpass 90 Hz gegen Wind, KI-Rauschminderung, Leveler 130 %, Kompressor 50 %, De-Esser, −16 LUFS</td><td>Keine Enthallung, keine Pausen-Absenkung</td></tr>
+        <tr><td><code>music-live</code></td><td>Musik und Live-Mitschnitte</td><td>Hochpass 30 Hz, Normalisierung auf −16 LUFS, Limiter</td><td>Keine Rauschreduktion, kein Leveler, Kompressor oder Brummfilter: Klang und Dynamik bleiben</td></tr>
+      </tbody>
+    </table>
+    <h3>Unsicher? Frag den Assistenten</h3>
+    <p>Sieben Fragen zur Aufnahme (Material, Ort, Pegel, bekannte Probleme, Klang, Ziel, Ausgabe) ergeben ein Basis-Preset plus einzelne Änderungen, jede mit Begründung. Übernommen wird erst nach deiner Bestätigung. In der App: <strong>Assistent…</strong> neben dem Preset. In der Kommandozeile:</p>
+<pre><code>tiu-audio-leveler preset wizard                                  # fragt im Terminal
+tiu-audio-leveler preset wizard --no-ask --material dialogue --place hall \
+    --problems reverb --target broadcast --save meins.toml         # ohne Rückfragen</code></pre>
+    <p>Musik bekommt nie Rauschreduktion, Leveler oder Kompressor: In unseren Tests mit synthetischen Aufnahmen verbogen die Sprach-Presets das Spektrum von Musik um bis zu 17 dB und änderten ihren Lautheitsumfang von 12 auf 22 LU.</p></div>
 </section>
 
 <section class="row" aria-labelledby="h-prof">
@@ -201,6 +228,7 @@ tiu-audio-leveler process interview.wav -o fertig/ --preset broadcast-r128 # Run
       <pre><code>xattr -dr com.apple.quarantine "/Applications/TIU Audio Leveler.app"</code></pre>
       <p>Für das Kommandozeilenprogramm im entpackten Ordner: <code>xattr -d com.apple.quarantine ./tiu-audio-leveler</code>. Tipp: <code>xattr -dr com.apple.quarantine </code> (mit Leerzeichen am Ende) eintippen und die App ins Terminalfenster ziehen – dann wird ihr Pfad eingesetzt.</p>
     </details>
+<details><summary>Welches Preset nehme ich für Musik oder einen Konzertmitschnitt?</summary><p><code>music-live</code>. Es filtert nur Rumpeln, normalisiert auf −16 LUFS und begrenzt Spitzen. Die Sprach-Presets sind für Stimmen gemacht: Rauschreduktion, Leveler und Kompressor verändern Klang und Dynamik von Musik. Der Assistent wählt es bei der Antwort „Musik / Konzert“.</p></details>
 <details><summary>Verlassen meine Aufnahmen den Computer?</summary><p>Nein. Alles läuft offline. Kein Konto, kein Upload, keine Telemetrie.</p></details>
 <details><summary>Ist TIU Audio Leveler kostenlos?</summary><p>Ja. Es ist Open Source unter MIT oder Apache-2.0, privat und kommerziell nutzbar.</p></details>
   </div>

@@ -69,6 +69,7 @@
       "De-esser",
       "Adaptive dereverb with automatic reverb detection",
       "Dry/wet mix between original and result",
+      "Eight use-case presets and a preset wizard",
       "Sync check against the original",
       "A/B preview with waveform",
       "Desktop app and command line"
@@ -82,6 +83,8 @@
     "mainEntity": [
       { "@type": "Question", "name": "macOS says the app can't be opened. How do I allow it?",
         "acceptedAnswer": { "@type": "Answer", "text": "TIU Audio Leveler is not notarized by Apple, so macOS blocks it the first time. Allow it once: open the app, close the warning with Done, then click Open Anyway in System Settings → Privacy & Security and confirm with your password (macOS 14 and earlier: right-click the app → Open → Open). Or in Terminal: xattr -dr com.apple.quarantine \"/Applications/TIU Audio Leveler.app\"" } },
+      { "@type": "Question", "name": "Which preset should I use for music or a concert recording?",
+        "acceptedAnswer": { "@type": "Answer", "text": "music-live. It only filters rumble, normalizes to -16 LUFS and limits peaks. The speech presets change the sound and dynamics of music." } },
       { "@type": "Question", "name": "Do my recordings leave my computer?",
         "acceptedAnswer": { "@type": "Answer", "text": "No. Everything runs offline. No account, no upload, no telemetry." } },
       { "@type": "Question", "name": "Is TIU Audio Leveler free?",
@@ -97,6 +100,7 @@
     <a class="brand" href="./"><img src="images/icon-256.png" alt="" width="72" height="72"><span>TIU Audio Leveler <small><span class="dash">– </span>Smart voice leveling</small></span></a>
     <nav aria-label="Main">
       <a href="#core">How it works</a>
+      <a href="#presets">Presets</a>
       <a href="#start">Download</a>
       <a href="#faq">FAQ</a>
       <details class="more">
@@ -175,12 +179,36 @@
     <li><strong>Hum and rumble</strong>Mains hum filter (50/60 Hz and harmonics) and high-pass filter.</li>
     <li><strong>Knocks and pauses</strong>Lowers handling noise and knocks; optional pause gate for a tight sound.</li>
     <li><strong>Compressor</strong>Gentle dynamics control.</li>
+    <li><strong>Eight presets and a wizard</strong>Podcast, mono, punchy, broadcast, AI noise only, dereverb, video/outdoor and music/live, each with a clear “does / does not”. A wizard suggests settings from a few questions.</li>
     <li><strong>Many formats</strong>In: WAV, MP3, M4A/AAC, FLAC, Opus, AIFF. Out: WAV, FLAC, MP3, Opus; AAC with ffmpeg.</li>
     <li><strong>Metadata kept</strong>Tags, cover art, BWF bext, iXML and cue markers are carried over.</li>
     <li><strong>Listen before you export</strong>A/B preview with waveforms and a mix slider; the export is exactly what you hear.</li>
     <li><strong>Safe and exact</strong>Originals are never touched. Same input, same output. A sync check measures every result against the original.</li>
     <li><strong>App and command line</strong>Desktop app for macOS, Windows and Linux, and a command-line tool. No account, no telemetry.</li>
   </ul></div>
+</section>
+
+<section class="row hl" id="presets" aria-labelledby="h-presets">
+  <div class="head"><p class="tag">New in 0.6</p><h2 id="h-presets">Eight presets, each says what it does and what it does not</h2><p>Pick the one that fits your recording. Every preset is a starting point: all controls stay adjustable, and you can save your own.</p></div>
+  <div class="body scroll"><table class="ledger">
+      <thead><tr><th scope="col">Preset</th><th scope="col">For</th><th scope="col">Does</th><th scope="col">Does not</th></tr></thead>
+      <tbody>
+        <tr><td><code>podcast-natural</code></td><td>One voice, default</td><td>AI noise reduction, hum filter, high-pass 70 Hz, leveler 100 %, light compression, −16 LUFS</td><td>No dereverb, no de-esser; pauses stay natural</td></tr>
+        <tr><td><code>podcast-mono</code></td><td>Mono files</td><td>Like podcast-natural, but −19 LUFS (as loud as stereo at −16)</td><td>Does not mix stereo down to mono by itself</td></tr>
+        <tr><td><code>podcast-punchy</code></td><td>Tight, present voice</td><td>Pauses near-silent (−60 dBFS), leveler 130 %, compressor 60 %, high-pass 80 Hz</td><td>Less room tone, less natural; no dereverb</td></tr>
+        <tr><td><code>broadcast-r128</code></td><td>Radio and TV</td><td>Same processing as podcast-natural at −23 LUFS (EBU R128)</td><td>No pause lowering, no de-esser</td></tr>
+        <tr><td><code>ai-denoise-only</code></td><td>Just clean up noise</td><td>AI noise reduction, plus hum filter if hum is detected</td><td>No leveler, compressor, normalization or high-pass: level, dynamics and tone stay</td></tr>
+        <tr><td><code>room-dereverb</code></td><td>Home, office, reverberant room</td><td>podcast-natural plus automatic dereverb (medium)</td><td>Voice sounds slightly drier; not for music</td></tr>
+        <tr><td><code>video-outdoor</code></td><td>Phone and outdoor recordings</td><td>High-pass 90 Hz against wind, AI noise reduction, leveler 130 %, compressor 50 %, de-esser, −16 LUFS</td><td>No dereverb, no pause lowering</td></tr>
+        <tr><td><code>music-live</code></td><td>Music and live recordings</td><td>High-pass 30 Hz, normalization to −16 LUFS, limiter</td><td>No noise reduction, leveler, compressor or hum filter: sound and dynamics stay</td></tr>
+      </tbody>
+    </table>
+    <h3>Not sure? Ask the wizard</h3>
+    <p>Seven questions about the recording (material, place, level, known problems, sound, target, output) give you a base preset plus a few changes, each with its reason. Nothing is applied until you confirm. In the app: <strong>Wizard…</strong> next to the preset. On the command line:</p>
+<pre><code>tiu-audio-leveler preset wizard                                  # asks in the terminal
+tiu-audio-leveler preset wizard --no-ask --material dialogue --place hall \
+    --problems reverb --target broadcast --save mine.toml          # no questions</code></pre>
+    <p>Music never gets noise reduction, leveler or compressor: in our tests with synthetic recordings, the speech presets bent the spectrum of music by up to 17 dB and changed its loudness range from 12 to 22 LU.</p></div>
 </section>
 
 <section class="row" aria-labelledby="h-prof">
@@ -223,6 +251,7 @@ tiu-audio-leveler process interview.wav -o done/ --preset broadcast-r128 # broad
       <pre><code>xattr -dr com.apple.quarantine "/Applications/TIU Audio Leveler.app"</code></pre>
       <p>For the command-line tool, in the unpacked folder: <code>xattr -d com.apple.quarantine ./tiu-audio-leveler</code>. Tip: type <code>xattr -dr com.apple.quarantine </code> (with a space at the end) and drag the app into the Terminal window to insert its path.</p>
     </details>
+<details><summary>Which preset should I use for music or a concert recording?</summary><p><code>music-live</code>. It only filters rumble, normalizes to −16 LUFS and limits peaks. The speech presets are made for voices: noise reduction, leveler and compressor change the sound and dynamics of music. The wizard picks it when you answer “Music / concert”.</p></details>
 <details><summary>Do my recordings leave my computer?</summary><p>No. Everything runs offline. There is no account, no upload and no telemetry.</p></details>
 <details><summary>Is TIU Audio Leveler free?</summary><p>Yes. It is open source under MIT or Apache-2.0, for personal and commercial use.</p></details>
   </div>
