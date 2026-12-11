@@ -697,12 +697,15 @@ fn merge(base: &mut toml::Table, patch: toml::Table) {
 }
 
 /// Namen der eingebauten Presets.
-pub const PRESET_NAMES: [&str; 5] = [
+pub const PRESET_NAMES: [&str; 8] = [
     "podcast-stereo",
     "podcast-mono",
     "podcast-kraeftig",
     "ebu-r128",
     "ki-rauschminderung",
+    "raum-enthallt",
+    "video-outdoor",
+    "konzert-musik",
 ];
 
 /// Kurzbeschreibung der eingebauten Presets.
@@ -715,6 +718,13 @@ pub fn preset_description(name: &str) -> &'static str {
         "ki-rauschminderung" => {
             "nur KI-Rauschminderung (mit automatischem Brummfilter), kein Leveling"
         }
+        "raum-enthallt" => "wie podcast-stereo, dazu Enthallung (Wohnzimmer, Büro, halliger Raum)",
+        "video-outdoor" => {
+            "Handy- und Außenaufnahmen: Wind raus, kräftiger Leveler, De-Esser, −16 LUFS"
+        }
+        "konzert-musik" => {
+            "Musik und Live-Mitschnitte: keine Rauschreduktion, kein Leveler, nur −16 LUFS und Limiter"
+        }
         _ => "",
     }
 }
@@ -726,7 +736,7 @@ impl Settings {
             "podcast-stereo" | "podcast-kraeftig" => -16.0,
             "podcast-mono" => -19.0,
             "ebu-r128" => -23.0,
-            "ki-rauschminderung" => -16.0,
+            "ki-rauschminderung" | "raum-enthallt" | "video-outdoor" | "konzert-musik" => -16.0,
             _ => return None,
         };
         let mut s = Settings {
@@ -756,6 +766,36 @@ impl Settings {
             s.gate.floor_dbfs = -60.0;
             // Überkorrigierend: gleicht auch starke Abstandswechsel (1 m ↔ 5 cm) aus.
             s.leveler.strength = 1.3;
+        }
+        if name == "raum-enthallt" {
+            // Automatisch: trockene Stellen bleiben unberührt (Szenarientest 2026-12-11:
+            // Hallfahne −13 dB bei mittlerer Stufe, Sprachspektrum ±2,4 dB).
+            s.dereverb.enabled = true;
+            s.dereverb.mode = DereverbMode::Auto;
+            s.dereverb.preset = DereverbPreset::Medium;
+        }
+        if name == "video-outdoor" {
+            // Wind und Rumpeln (höherer Hochpass), Abstandswechsel (130 % Leveler),
+            // harte Handy-Mikrofone (De-Esser).
+            s.highpass.frequency_hz = 90.0;
+            s.knock.reduction_db = 20.0;
+            s.leveler.strength = 1.3;
+            s.compressor.amount = 0.5;
+            s.deesser.enabled = true;
+        }
+        if name == "konzert-musik" {
+            // Szenarientest 2026-12-11: Rauschreduktion, Leveler und Kompressor
+            // verbiegen Musik (Spektrum bis 17 dB, Lautheitsumfang 12 → 22 LU).
+            // Brummfilter aus: Basstöne bei 50/100/150 Hz sind kein Brummen.
+            s.hum.enabled = false;
+            s.highpass.frequency_hz = 30.0;
+            s.denoise.enabled = false;
+            s.knock.enabled = false;
+            s.dereverb.enabled = false;
+            s.leveler.enabled = false;
+            s.gate.enabled = false;
+            s.compressor.enabled = false;
+            s.deesser.enabled = false;
         }
         if name == "ki-rauschminderung" {
             // Nur die KI (und der Brummfilter, der nur bei erkanntem Brummen wirkt):
@@ -1037,13 +1077,31 @@ mod tests {
     #[test]
     fn leveler_is_100_percent_except_in_the_punchy_preset() {
         for name in PRESET_NAMES {
-            let want = if name == "podcast-kraeftig" { 1.3 } else { 1.0 };
-            assert_eq!(
-                Settings::preset(name).unwrap().leveler.strength,
-                want,
-                "{name}"
-            );
+            let s = Settings::preset(name).unwrap();
+            if name == "konzert-musik" || name == "ki-rauschminderung" {
+                assert!(!s.leveler.active(), "{name}");
+                continue;
+            }
+            let want = if matches!(name, "podcast-kraeftig" | "video-outdoor") {
+                1.3
+            } else {
+                1.0
+            };
+            assert_eq!(s.leveler.strength, want, "{name}");
         }
+    }
+
+    #[test]
+    fn use_case_presets_do_what_their_name_says() {
+        let room = Settings::preset("raum-enthallt").unwrap();
+        assert!(room.dereverb.enabled && room.dereverb.mode == DereverbMode::Auto);
+        let video = Settings::preset("video-outdoor").unwrap();
+        assert!(video.deesser.enabled && video.highpass.frequency_hz >= 90.0);
+        let music = Settings::preset("konzert-musik").unwrap();
+        assert!(!music.denoise.enabled && !music.ai_denoise());
+        assert!(!music.leveler.active() && !music.compressor.active() && !music.gate.enabled);
+        assert!(!music.deesser.enabled && !music.dereverb.enabled && !music.knock.enabled);
+        assert!(music.limiter.enabled && music.loudness.enabled);
     }
 
     #[test]

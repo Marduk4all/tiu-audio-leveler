@@ -113,3 +113,26 @@ fn preview_controls_have_accessible_names() {
         h.run_steps(2);
     }
 }
+
+#[test]
+fn preset_wizard_is_accessible_and_applies() {
+    for lang in [Lang::En, Lang::De] {
+        let mut h = harness(lang);
+        h.run_steps(2);
+        h.get_by_label(lang.t("Assistent…", "Wizard…")).click();
+        h.run_steps(3);
+        // Alle Fragen und Antworten sind benannt (kittest prüft jeden Schritt).
+        h.get_by_label(lang.t("Wo wurde aufgenommen?", "Where was it recorded?"));
+        h.get_by_label_contains(lang.t("Musik / Konzert", "Music / concert"))
+            .click();
+        h.run_steps(2);
+        h.get_by_label_contains(lang.t("Brummen", "Hum")).click();
+        h.run_steps(2);
+        h.get_by_label(lang.t("Übernehmen", "Apply")).click();
+        h.run_steps(3);
+        h.get_by_label_contains(lang.t(
+            "Vorschlag des Assistenten übernommen",
+            "Wizard suggestion applied",
+        ));
+    }
+}

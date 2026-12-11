@@ -2,6 +2,7 @@
 
 mod args;
 mod ui;
+mod wizard;
 
 use anyhow::{Context, Result, bail};
 use args::{Cli, Command, DereverbArg, PresetCmd, ProcessArgs, ProfileCmd};
@@ -132,13 +133,14 @@ fn run(cli: Cli) -> Result<u8> {
             match cmd {
                 PresetCmd::List => {
                     for name in PRESET_NAMES {
-                        println!("{name:<17} {}", preset_description(name));
+                        println!("{name:<19} {}", preset_description(name));
                     }
                     println!(
                         "\nEigene Presets: `tiu-audio-leveler preset show <name> > mein.toml`, anpassen,\n\
                          dann `--preset mein.toml`. Nicht genannte Werte kommen vom Basis-Preset (`base`)."
                     );
                 }
+                PresetCmd::Wizard(w) => wizard::run(&w)?,
                 PresetCmd::Show { name } => {
                     let s = load_settings(&name)?;
                     let label = std::path::Path::new(&name)

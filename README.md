@@ -74,7 +74,7 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 | **True-peak limiter** | 8× oversampling, default −1 dBTP, safe for MP3/AAC encoding. |
 | **High-pass filter** | Removes rumble and footstep noise. |
 | **Preview with A/B listening** | Process one file with the current settings, see original and result as waveforms (zoom, scroll) and switch between them while listening, optionally at matched loudness. A mix slider blends original and result like a dry/wet control, and the export contains exactly that mix. |
-| **Presets** | `podcast-stereo`, `podcast-mono`, `podcast-kraeftig` (punchy), `ebu-r128`, `ki-rauschminderung` (AI noise reduction only, no leveling), plus your own TOML presets that the app and the command line share. |
+| **Presets** | `podcast-stereo`, `podcast-mono`, `podcast-kraeftig` (punchy), `ebu-r128`, `ki-rauschminderung` (AI noise reduction only, no leveling), `raum-enthallt` (with dereverb), `video-outdoor` (phone and outdoors), `konzert-musik` (music: sound and dynamics stay untouched), plus your own TOML presets that the app and the command line share. A **wizard** (app: “Wizard…”, command line: `preset wizard`) asks a few questions about the recording and suggests settings with reasons. |
 | **Reports** | Console table and JSON report (with schema) with loudness, true peak, LRA, noise level and gain changes per file. |
 | **Safe** | Never modifies originals, writes no half-finished files, gives byte-identical results for the same input, and handles files several hours long with nearly constant memory use. |
 | **Formats** | Input: WAV/RF64, MP3, M4A/AAC/ALAC, FLAC, OGG Vorbis, Opus, AIFF. Output: WAV, FLAC, MP3, Opus built in; AAC (M4A) needs an installed `ffmpeg`. |

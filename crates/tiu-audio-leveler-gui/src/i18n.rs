@@ -134,6 +134,15 @@ fn preset_en(name: &str) -> &'static str {
         "podcast-kraeftig" => "punchy: near-silent pauses, denser, −16 LUFS",
         "ebu-r128" => "broadcast, −23 LUFS, natural room tone",
         "ki-rauschminderung" => "AI noise reduction only (with automatic hum filter), no leveling",
+        "raum-enthallt" => {
+            "like podcast-stereo, plus dereverb (living room, office, reverberant room)"
+        }
+        "video-outdoor" => {
+            "phone and outdoor recordings: wind removed, punchy leveler, de-esser, −16 LUFS"
+        }
+        "konzert-musik" => {
+            "music and live recordings: no noise reduction, no leveler, just −16 LUFS and limiter"
+        }
         _ => "",
     }
 }

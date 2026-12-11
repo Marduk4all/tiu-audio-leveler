@@ -129,7 +129,7 @@ Inputs can be individual audio files and folders (formats: section 9). With `-r`
 
 | Option | Effect |
 |---|---|
-| `--preset <name or file.toml>` | `podcast-stereo` (default, natural, −16 LUFS), `podcast-kraeftig` (punchy: near-silent pauses, denser, leveler 130 %), `podcast-mono` (−19), `ebu-r128` (−23), `ki-rauschminderung` (AI noise reduction only, no leveling) or your own file |
+| `--preset <name or file.toml>` | `podcast-stereo` (default, natural, −16 LUFS), `podcast-kraeftig` (punchy: near-silent pauses, denser, leveler 130 %), `podcast-mono` (−19), `ebu-r128` (−23), `ki-rauschminderung` (AI noise reduction only, no leveling), `raum-enthallt` (default plus dereverb), `video-outdoor` (phone/outdoors: high-pass 90 Hz, leveler 130 %, de-esser), `konzert-musik` (music: no noise reduction, no leveler/compressor, just −16 LUFS and limiter) or your own file |
 | `--target-lufs <LUFS>` | target loudness, e.g. `--target-lufs -18` |
 | `--ceiling-dbtp <dBTP>` | true-peak ceiling, e.g. `--ceiling-dbtp -2` |
 | `--ceiling-auto` | choose the ceiling by output format (lossless −1, MP3/AAC/Opus from 128 kbit/s −1.5, below −2 dBTP) |
@@ -232,6 +232,21 @@ The window is laid out from top to bottom:
 5. **Result:** A table like the one on the console (section 2, column names translated), notes, "Save JSON report…" and "Open folder".
 
 ---
+
+### Preset wizard
+
+The wizard asks seven questions (material, place, level, known problems, sound, target, output) and picks a base preset plus a few changes. Every change is listed with its reason; nothing happens until you press “Apply”.
+
+- **App:** “Wizard…” button next to the preset. The suggestion updates with every answer.
+- **Command line:** `tiu-audio-leveler preset wizard` asks at a terminal (Enter = default). Without a terminal, or with `--no-ask`, only the arguments count, e.g.
+
+```bash
+tiu-audio-leveler preset wizard --no-ask --material dialogue --place hall \
+    --problems reverb,sibilance --target broadcast --save mine.toml
+tiu-audio-leveler process recordings/ -o done/ --preset mine.toml
+```
+
+Rules: music never gets noise reduction, leveler or compressor; reverb and sibilance switch dereverb and de-esser on; audiobook (ACX) measures RMS (−20 dBFS), limits to −3 dBTP and lowers pauses to −65 dBFS.
 
 ## 4. Controls: recommendations and effect
 

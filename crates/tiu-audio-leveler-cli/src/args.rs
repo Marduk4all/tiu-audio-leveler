@@ -58,6 +58,41 @@ pub enum PresetCmd {
     List,
     /// Preset als TOML ausgeben (Vorlage für eigene Presets)
     Show { name: String },
+    /// Assistent: Fragen zur Aufnahme beantworten, passende Einstellungen vorschlagen
+    Wizard(WizardArgs),
+}
+
+/// Antworten für den Assistenten. Fehlende Antworten werden bei einem Terminal
+/// erfragt, sonst gilt der Standard (Wohnung/Büro, gleichmäßig, natürlich, Podcast).
+#[derive(Args)]
+pub struct WizardArgs {
+    /// Material: speech, dialogue, video, music
+    #[arg(long)]
+    pub material: Option<String>,
+    /// Ort: studio, room, hall, outdoor
+    #[arg(long)]
+    pub place: Option<String>,
+    /// Pegel: even, varies, varies-a-lot
+    #[arg(long)]
+    pub levels: Option<String>,
+    /// Probleme, durch Komma getrennt: hum, hiss, reverb, sibilance, handling (oder leer)
+    #[arg(long)]
+    pub problems: Option<String>,
+    /// Klang: natural, punchy
+    #[arg(long)]
+    pub style: Option<String>,
+    /// Ziel: podcast, online-video, broadcast, audiobook
+    #[arg(long)]
+    pub target: Option<String>,
+    /// Ausgabe: same, mono
+    #[arg(long)]
+    pub channels: Option<String>,
+    /// Keine Rückfragen, auch nicht an einem Terminal
+    #[arg(long)]
+    pub no_ask: bool,
+    /// Vorschlag als Preset-Datei (.toml) speichern; danach `--preset datei.toml`
+    #[arg(short = 'o', long)]
+    pub save: Option<PathBuf>,
 }
 
 #[derive(Args)]

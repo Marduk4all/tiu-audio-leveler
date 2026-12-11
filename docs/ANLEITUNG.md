@@ -126,7 +126,7 @@ Eingaben können einzelne Audiodateien und Ordner sein (Formate: Abschnitt 9). M
 
 | Option | Wirkung |
 |---|---|
-| `--preset <name or datei.toml>` | `podcast-stereo` (Default, natürlich, −16 LUFS), `podcast-kraeftig` (Pausen fast still, dichter, Leveler 130 %), `podcast-mono` (−19), `ebu-r128` (−23), `ki-rauschminderung` (nur KI-Rauschminderung, kein Leveling) oder eigene Datei |
+| `--preset <name or datei.toml>` | `podcast-stereo` (Default, natürlich, −16 LUFS), `podcast-kraeftig` (Pausen fast still, dichter, Leveler 130 %), `podcast-mono` (−19), `ebu-r128` (−23), `ki-rauschminderung` (nur KI-Rauschminderung, kein Leveling), `raum-enthallt` (wie Default plus Enthallung), `video-outdoor` (Handy/draußen: Hochpass 90 Hz, Leveler 130 %, De-Esser), `konzert-musik` (Musik: keine Rauschreduktion, kein Leveler/Kompressor, nur −16 LUFS und Limiter) oder eigene Datei |
 | `--target-lufs <LUFS>` | Ziel-Lautheit, z. B. `--target-lufs -18` |
 | `--ceiling-dbtp <dBTP>` | Obergrenze des True Peak, z. B. `--ceiling-dbtp -2` |
 | `--ceiling-auto` | Obergrenze nach Ausgabeformat wählen (verlustfrei −1, MP3/AAC/Opus ab 128 kbit/s −1,5, darunter −2 dBTP) |
@@ -225,6 +225,21 @@ Das Fenster ist von oben nach unten aufgebaut:
 5. **Ergebnis:** Tabelle wie in der Konsole, Hinweise, „JSON-Report speichern…“ und „Ordner öffnen“.
 
 ---
+
+### Preset-Assistent
+
+Der Assistent stellt sieben Fragen (Material, Ort, Pegel, bekannte Probleme, Klang, Ziel, Ausgabe) und wählt daraus ein Basis-Preset plus einzelne Änderungen. Jede Änderung steht mit Begründung im Vorschlag; nichts passiert ohne „Übernehmen“.
+
+- **App:** Schaltfläche „Assistent…“ neben dem Preset. Der Vorschlag aktualisiert sich bei jeder Antwort.
+- **Kommandozeile:** `tiu-audio-leveler preset wizard` fragt am Terminal (Enter = Standard). Ohne Terminal oder mit `--no-ask` zählen nur die Argumente, z. B.
+
+```bash
+tiu-audio-leveler preset wizard --no-ask --material dialogue --place hall \
+    --problems reverb,sibilance --target broadcast --save meins.toml
+tiu-audio-leveler process aufnahmen/ -o fertig/ --preset meins.toml
+```
+
+Regeln: Musik bekommt nie Rauschreduktion, Leveler oder Kompressor; Hall und Zischlaute schalten Enthallung bzw. De-Esser ein; Hörbuch (ACX) misst RMS (−20 dBFS), begrenzt auf −3 dBTP und senkt Pausen auf −65 dBFS.
 
 ## 4. Regler: Empfehlungen und Wirkung
 
