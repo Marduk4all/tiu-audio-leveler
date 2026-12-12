@@ -62,3 +62,8 @@ opt-level = 2
 # tract (KI-Modell) lädt im Debug-Profil mit Laufzeitprüfungen nicht fehlerfrei.
 debug-assertions = false
 overflow-checks = false
+
+# tract-linalg 0.21.4 mit Korrektur: kein AMX in virtualisierten macOS-VMs (siehe
+# vendor/tract-linalg/src/arm64.rs). Ohne das stürzen die KI-Tests auf GitHub-Runnern mit SIGILL ab.
+[patch.crates-io]
+tract-linalg = { path = "vendor/tract-linalg" }
