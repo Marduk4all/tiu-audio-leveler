@@ -48,7 +48,7 @@
     "applicationSubCategory": "Audio editing",
     "isRelatedTo": { "@type": "SoftwareApplication", "name": "TIU Audio Ducker", "url": "https://marduk4all.github.io/tiu-audio-ducker/" },
     "operatingSystem": "macOS, Windows, Linux",
-    "softwareVersion": "0.6.0",
+    "softwareVersion": "0.7.0",
     "license": "https://github.com/Marduk4all/tiu-audio-leveler#license",
     "isAccessibleForFree": true,
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -189,7 +189,7 @@
 </section>
 
 <section class="row hl" id="presets" aria-labelledby="h-presets">
-  <div class="head"><p class="tag">New in 0.6</p><h2 id="h-presets">Eight presets, each says what it does and what it does not</h2><p>Pick the one that fits your recording. Every preset is a starting point: all controls stay adjustable, and you can save your own.</p></div>
+  <div class="head"><p class="tag">New in 0.7</p><h2 id="h-presets">Eight presets, each says what it does and what it does not</h2><p>Pick the one that fits your recording. Every preset is a starting point: all controls stay adjustable, and you can save your own.</p></div>
   <div class="body scroll"><table class="ledger">
       <thead><tr><th scope="col">Preset</th><th scope="col">For</th><th scope="col">Does</th><th scope="col">Does not</th></tr></thead>
       <tbody>
@@ -204,6 +204,7 @@
       </tbody>
     </table>
     <h3>Not sure? Ask the wizard</h3>
+    <img class="wizshot" src="images/gui-wizard-en.png" width="1520" height="1960" loading="lazy" alt="The preset wizard window in the app: questions about material, place, level, known problems and sound, with Apply and Cancel">
     <p>Seven questions about the recording (material, place, level, known problems, sound, target, output) give you a base preset plus a few changes, each with its reason. Nothing is applied until you confirm. In the app: <strong>Wizard…</strong> next to the preset. On the command line:</p>
 <pre><code>tiu-audio-leveler preset wizard                                  # asks in the terminal
 tiu-audio-leveler preset wizard --no-ask --material dialogue --place hall \

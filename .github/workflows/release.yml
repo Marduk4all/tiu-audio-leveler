@@ -34,13 +34,13 @@ jobs:
       matrix:
         include:
           # Nur Zwischenprodukte für das Universal-Binary (asset leer).
-          # Intel-Image: GitHub teilte den ARM-Runnern (macos-latest) oft keinen zu.
-          # Apple Silicon wird darauf nur gebaut, nicht ausgeführt.
+          # Beide auf Apple Silicon (macos-15): aarch64 nativ, x86_64 per Cross-Kompilierung.
+          # (Der Intel-Runner macos-15-intel wurde oft nicht zugeteilt.)
           - target: aarch64-apple-darwin
-            os: macos-15-intel
+            os: macos-15
             asset: ""
           - target: x86_64-apple-darwin
-            os: macos-15-intel
+            os: macos-15
             asset: ""
           # C-Laufzeit statisch gelinkt (siehe .cargo/config.toml): kein VC-Redist nötig.
           - target: x86_64-pc-windows-msvc
@@ -107,7 +107,12 @@ jobs:
           bin=target/${{ matrix.target }}/release/tiu-audio-leveler
           file "$bin"
           otool -L "$bin"
-          if [ "${{ matrix.target }}" = "x86_64-apple-darwin" ]; then "$bin" --version; fi
+          # aarch64 läuft nativ; x86_64 nur, wenn Rosetta auf dem Runner vorhanden ist.
+          if [ "${{ matrix.target }}" = "aarch64-apple-darwin" ] || arch -x86_64 /usr/bin/true 2>/dev/null; then
+            "$bin" --version
+          else
+            echo "x86_64-Binary nicht ausgeführt (kein Rosetta)"
+          fi
 
       - name: Paket
         if: matrix.asset != ''
@@ -149,7 +154,7 @@ jobs:
   universal:
     name: macOS Universal
     needs: build
-    runs-on: macos-15-intel
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

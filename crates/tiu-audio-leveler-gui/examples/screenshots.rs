@@ -168,5 +168,21 @@ fn main() {
         h.set_size(egui::vec2(SIZE[0], 700.0));
         steps(&mut h, 8);
         save(&mut h, &out.join(format!("gui-result-{tag}.png")));
+
+        // Preset-Assistent: Fenster öffnen und Video im Freien wählen.
+        h.set_size(egui::vec2(760.0, 980.0));
+        steps(&mut h, 8);
+        let wizard = lang.t("Assistent…", "Wizard…");
+        h.get_by_label(wizard).scroll_to_me();
+        steps(&mut h, 4);
+        h.get_by_label(wizard).click();
+        steps(&mut h, 4);
+        h.get_by_label_contains(lang.t("Video / Handy-Aufnahme", "Video / phone recording"))
+            .click();
+        steps(&mut h, 4);
+        h.get_by_label_contains(lang.t("Draußen / laut", "Outdoors / noisy"))
+            .click();
+        steps(&mut h, 8);
+        save(&mut h, &out.join(format!("gui-wizard-{tag}.png")));
     }
 }
