@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script>try { if (/[?&]lang=de/.test(location.search)) localStorage.setItem('lang', 'de'); } catch (e) {}</script>
   <title>TIU Audio Leveler – kostenloses Audio-Leveling für Podcasts und Video, offline (Auphonic-Alternative)</title>
-  <meta name="description" content="Kostenlose Open-Source-App, die Sprecher automatisch angleicht, Rauschen reduziert und die Lautheit normalisiert (LUFS, EBU R128) – für Podcasts, Videoproduktion, Interviews und Voice-over. Stapelbearbeitung, offline, für macOS, Windows und Linux. Eine kostenlose Alternative zu Auphonic.">
+  <meta name="description" content="Kostenlose Open-Source-App, die Sprecher automatisch angleicht, Rauschen reduziert und die Lautheit normalisiert (LUFS, EBU R128) – für Podcasts, Videoproduktion, Interviews und Voice-over. Acht Presets mit Assistent. Stapelbearbeitung, offline, für macOS, Windows und Linux. Eine kostenlose Alternative zu Auphonic.">
   <meta name="keywords" content="Audio Leveler, Lautheitsnormalisierung, LUFS, EBU R128, Podcast Ton, Video Dialog, Rauschreduktion, Stapelverarbeitung Audio, Voice-over, Open Source, Auphonic Alternative">
   <link rel="canonical" href="https://marduk4all.github.io/tiu-audio-leveler/de/">
   <link rel="alternate" hreflang="en" href="https://marduk4all.github.io/tiu-audio-leveler/">
@@ -60,6 +60,8 @@
     "mainEntity": [
       { "@type": "Question", "name": "macOS lässt die App nicht öffnen. Wie gebe ich sie frei?",
         "acceptedAnswer": { "@type": "Answer", "text": "TIU Audio Leveler ist nicht von Apple notarisiert, deshalb blockiert macOS es beim ersten Start. Einmal freigeben: App öffnen, Warnung mit Fertig schließen, dann unter Systemeinstellungen → Datenschutz & Sicherheit auf Dennoch öffnen klicken und mit Passwort bestätigen (bis macOS 14: Rechtsklick auf die App → Öffnen → Öffnen). Oder im Terminal: xattr -dr com.apple.quarantine \"/Applications/TIU Audio Leveler.app\"" } },
+      { "@type": "Question", "name": "Welches Preset nehme ich für Musik oder einen Konzertmitschnitt?",
+        "acceptedAnswer": { "@type": "Answer", "text": "music-live. Es filtert nur Rumpeln, normalisiert auf -16 LUFS und begrenzt Spitzen. Die Sprach-Presets verändern Klang und Dynamik von Musik." } },
       { "@type": "Question", "name": "Verlassen meine Aufnahmen den Computer?",
         "acceptedAnswer": { "@type": "Answer", "text": "Nein. Alles läuft offline. Kein Konto, kein Upload, keine Telemetrie." } },
       { "@type": "Question", "name": "Ist TIU Audio Leveler kostenlos?",
@@ -72,9 +74,10 @@
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="./"><img src="../images/icon-256.png" alt="" width="72" height="72"><span>TIU Audio Leveler <small><span class="dash">– </span>Intelligenter Sprachausgleich</small></span></a>
+    <a class="brand" href="./"><img src="../images/icon-256.png" alt="" width="72" height="72"><span>TIU Audio Leveler <small><span class="dash">– </span>Smart Voice Leveling</small></span></a>
     <nav aria-label="Hauptmenü">
       <a href="#core">Verfahren</a>
+      <a href="#presets">Presets</a>
       <a href="#start">Download</a>
       <a href="#faq">Fragen</a>
       <details class="more">
@@ -104,7 +107,7 @@
   </div>
   <div class="bench" id="hero" aria-labelledby="bench-h">
     <h2 id="bench-h">Hör selbst</h2>
-    <div class="pick" role="group" aria-label="Fassung wählen"><button type="button" data-ab="in" aria-pressed="false">Original</button><button type="button" data-ab="podcast-stereo" aria-pressed="true">TIU Audio Leveler</button></div>
+    <div class="pick" role="group" aria-label="Fassung wählen"><button type="button" data-ab="in" aria-pressed="false">Original</button><button type="button" data-ab="podcast-natural" aria-pressed="true">TIU Audio Leveler</button></div>
     <div class="wave"><svg viewBox="0 0 720 100" preserveAspectRatio="none" role="img" aria-label="Wellenform der Beispielaufnahme"><path id="hero-path" class="after" d="M1 49.4V50.6M4 49.4V50.6M7 49.4V50.6M10 49.4V50.6M13 49.4V50.6M16 49.4V50.6M19 49.4V50.6M22 49.4V50.6M25 49.4V50.6M28 49.4V50.6M31 49.4V50.6M34 49.4V50.6M37 49.4V50.6M40 47.7V52.3M43 9.4V90.6M46 37.9V62.1M49 28.7V71.3M52 2.0V98.0M55 15.1V84.9M58 18.6V81.4M61 35.0V65.0M64 27.1V72.9M67 7.4V92.6M70 15.1V84.9M73 11.5V88.5M76 11.1V88.9M79 20.9V79.1M82 2.0V98.0M85 2.0V98.0M88 7.0V93.0M91 2.0V98.0M94 18.6V81.4M97 27.7V72.3M100 2.0V98.0M103 9.2V90.8M106 6.0V94.0M109 8.8V91.2M112 2.0V98.0M115 2.0V98.0M118 15.2V84.8M121 12.6V87.4M124 28.3V71.7M127 4.3V95.7M130 35.9V64.1M133 33.3V66.7M136 49.4V50.6M139 49.4V50.6M142 49.4V50.6M145 49.4V50.6M148 49.4V50.6M151 49.4V50.6M154 49.4V50.6M157 49.4V50.6M160 49.4V50.6M163 49.4V50.6M166 49.4V50.6M169 49.4V50.6M172 49.4V50.6M175 49.4V50.6M178 49.4V50.6M181 47.1V52.9M184 47.5V52.5M187 48.3V51.7M190 49.2V50.8M193 33.4V66.6M196 2.0V98.0M199 15.9V84.1M202 2.0V98.0M205 28.1V71.9M208 2.0V98.0M211 26.9V73.1M214 18.1V81.9M217 2.0V98.0M220 6.8V93.2M223 23.3V76.7M226 33.6V66.4M229 2.0V98.0M232 8.6V91.4M235 11.5V88.5M238 18.4V81.6M241 46.6V53.4M244 41.7V58.3M247 49.0V51.0M250 49.4V50.6M253 49.4V50.6M256 49.4V50.6M259 49.4V50.6M262 49.4V50.6M265 49.4V50.6M268 6.8V93.2M271 2.0V98.0M274 25.7V74.3M277 2.0V98.0M280 2.4V97.6M283 28.2V71.8M286 9.9V90.1M289 22.1V77.9M292 3.5V96.5M295 2.0V98.0M298 30.8V69.2M301 15.5V84.5M304 2.0V98.0M307 5.3V94.7M310 36.4V63.6M313 13.4V86.6M316 5.9V94.1M319 2.0V98.0M322 39.9V60.1M325 11.2V88.8M328 33.6V66.4M331 6.8V93.2M334 26.5V73.5M337 40.2V59.8M340 30.6V69.4M343 36.4V63.6M346 47.4V52.6M349 49.4V50.6M352 49.4V50.6M355 49.4V50.6M358 49.4V50.6M361 49.4V50.6M364 49.4V50.6M367 49.4V50.6M370 49.4V50.6M373 49.4V50.6M376 49.4V50.6M379 49.4V50.6M382 49.4V50.6M385 49.4V50.6M388 49.4V50.6M391 49.4V50.6M394 49.4V50.6M397 49.4V50.6M400 2.0V98.0M403 11.7V88.3M406 2.0V98.0M409 2.0V98.0M412 2.0V98.0M415 2.0V98.0M418 14.7V85.3M421 15.0V85.0M424 2.0V98.0M427 4.9V95.1M430 2.3V97.7M433 15.1V84.9M436 30.7V69.3M439 21.1V78.9M442 15.8V84.2M445 22.6V77.4M448 14.9V85.1M451 12.9V87.1M454 40.2V59.8M457 30.4V69.6M460 42.0V58.0M463 2.0V98.0M466 6.5V93.5M469 38.3V61.7M472 49.4V50.6M475 2.0V98.0M478 5.6V94.4M481 5.0V95.0M484 25.5V74.5M487 45.2V54.8M490 2.0V98.0M493 5.4V94.6M496 3.2V96.8M499 2.0V98.0M502 33.2V66.8M505 47.7V52.3M508 47.3V52.7M511 49.4V50.6M514 49.4V50.6M517 49.4V50.6M520 49.4V50.6M523 49.4V50.6M526 49.4V50.6M529 49.4V50.6M532 49.4V50.6M535 49.4V50.6M538 49.4V50.6M541 49.4V50.6M544 49.4V50.6M547 49.4V50.6M550 46.0V54.0M553 2.0V98.0M556 2.0V98.0M559 2.1V97.9M562 16.8V83.2M565 36.8V63.2M568 17.1V82.9M571 26.5V73.5M574 25.8V74.2M577 38.1V61.9M580 18.3V81.7M583 17.4V82.6M586 13.3V86.7M589 22.4V77.6M592 29.0V71.0M595 20.8V79.2M598 39.4V60.6M601 13.7V86.3M604 21.4V78.6M607 18.2V81.8M610 43.9V56.1M613 14.6V85.4M616 12.4V87.6M619 2.0V98.0M622 8.7V91.3M625 18.9V81.1M628 7.0V93.0M631 2.0V98.0M634 11.9V88.1M637 21.2V78.8M640 30.1V69.9M643 2.0V98.0M646 7.0V93.0M649 47.0V53.0M652 32.1V67.9M655 25.2V74.8M658 30.1V69.9M661 32.5V67.5M664 31.4V68.6M667 33.2V66.8M670 31.4V68.6M673 28.5V71.5M676 36.4V63.6M679 49.4V50.6M682 49.4V50.6M685 49.4V50.6M688 49.4V50.6M691 49.4V50.6M694 49.4V50.6M697 49.4V50.6M700 49.4V50.6M703 49.4V50.6M706 49.4V50.6M709 49.4V50.6M712 49.4V50.6M715 49.4V50.6M718 49.4V50.6"/></svg><span class="head-line" aria-hidden="true"></span><input type="range" min="0" max="100" step="0.1" value="0" aria-label="Abspielposition"></div>
     <div class="transport"><button type="button" class="play">▶ Anhören</button><span class="clock">0:00 / 0:18</span></div>
     <p class="fine">Erfundenes Beispiel mit künstlich hinzugefügten Störgeräuschen (Raumrauschen und Tastaturklicks), vom Programm verarbeitet. Künstliche Stimmen, erzeugt mit Piper: Thorsten-Voice und Kerstin (CC0).</p>
@@ -128,7 +131,7 @@
       <ol class="legend"><li><strong>Säubern</strong>Die KI-Rauschminderung entfernt gleichbleibendes und wechselndes Rauschen, danach Brummfilter und Hochpass, optional Enthallung.</li><li><strong>Angleichen</strong>Der Leveler gleicht Sprecher und Sätze an. Die Verstärkung ändert sich in den Pausen.</li><li><strong>Abschließen</strong>Lautheitsnormalisierung und True-Peak-Limiter treffen das Ziel.</li></ol>
     </div>
     <div class="body">
-      <div class="pick prof" role="group" aria-label="Preset wählen"><button type="button" data-prof="in" aria-pressed="false">original</button><button type="button" data-prof="podcast-stereo" aria-pressed="true">podcast-stereo</button><button type="button" data-prof="podcast-kraeftig" aria-pressed="false">podcast-kraeftig</button><button type="button" data-prof="podcast-mono" aria-pressed="false">podcast-mono</button><button type="button" data-prof="ebu-r128" aria-pressed="false">ebu-r128</button></div>
+      <div class="pick prof" role="group" aria-label="Preset wählen"><button type="button" data-prof="in" aria-pressed="false">original</button><button type="button" data-prof="podcast-natural" aria-pressed="true">podcast-natural</button><button type="button" data-prof="podcast-punchy" aria-pressed="false">podcast-punchy</button><button type="button" data-prof="podcast-mono" aria-pressed="false">podcast-mono</button><button type="button" data-prof="broadcast-r128" aria-pressed="false">broadcast-r128</button></div>
       <div class="wave"><svg viewBox="0 0 720 100" preserveAspectRatio="none" role="img" aria-label="Wellenform des gewählten Presets"><path id="core-path" class="after" d="M1 49.4V50.6M4 49.4V50.6M7 49.4V50.6M10 49.4V50.6M13 49.4V50.6M16 49.4V50.6M19 49.4V50.6M22 49.4V50.6M25 49.4V50.6M28 49.4V50.6M31 49.4V50.6M34 49.4V50.6M37 49.4V50.6M40 47.7V52.3M43 9.4V90.6M46 37.9V62.1M49 28.7V71.3M52 2.0V98.0M55 15.1V84.9M58 18.6V81.4M61 35.0V65.0M64 27.1V72.9M67 7.4V92.6M70 15.1V84.9M73 11.5V88.5M76 11.1V88.9M79 20.9V79.1M82 2.0V98.0M85 2.0V98.0M88 7.0V93.0M91 2.0V98.0M94 18.6V81.4M97 27.7V72.3M100 2.0V98.0M103 9.2V90.8M106 6.0V94.0M109 8.8V91.2M112 2.0V98.0M115 2.0V98.0M118 15.2V84.8M121 12.6V87.4M124 28.3V71.7M127 4.3V95.7M130 35.9V64.1M133 33.3V66.7M136 49.4V50.6M139 49.4V50.6M142 49.4V50.6M145 49.4V50.6M148 49.4V50.6M151 49.4V50.6M154 49.4V50.6M157 49.4V50.6M160 49.4V50.6M163 49.4V50.6M166 49.4V50.6M169 49.4V50.6M172 49.4V50.6M175 49.4V50.6M178 49.4V50.6M181 47.1V52.9M184 47.5V52.5M187 48.3V51.7M190 49.2V50.8M193 33.4V66.6M196 2.0V98.0M199 15.9V84.1M202 2.0V98.0M205 28.1V71.9M208 2.0V98.0M211 26.9V73.1M214 18.1V81.9M217 2.0V98.0M220 6.8V93.2M223 23.3V76.7M226 33.6V66.4M229 2.0V98.0M232 8.6V91.4M235 11.5V88.5M238 18.4V81.6M241 46.6V53.4M244 41.7V58.3M247 49.0V51.0M250 49.4V50.6M253 49.4V50.6M256 49.4V50.6M259 49.4V50.6M262 49.4V50.6M265 49.4V50.6M268 6.8V93.2M271 2.0V98.0M274 25.7V74.3M277 2.0V98.0M280 2.4V97.6M283 28.2V71.8M286 9.9V90.1M289 22.1V77.9M292 3.5V96.5M295 2.0V98.0M298 30.8V69.2M301 15.5V84.5M304 2.0V98.0M307 5.3V94.7M310 36.4V63.6M313 13.4V86.6M316 5.9V94.1M319 2.0V98.0M322 39.9V60.1M325 11.2V88.8M328 33.6V66.4M331 6.8V93.2M334 26.5V73.5M337 40.2V59.8M340 30.6V69.4M343 36.4V63.6M346 47.4V52.6M349 49.4V50.6M352 49.4V50.6M355 49.4V50.6M358 49.4V50.6M361 49.4V50.6M364 49.4V50.6M367 49.4V50.6M370 49.4V50.6M373 49.4V50.6M376 49.4V50.6M379 49.4V50.6M382 49.4V50.6M385 49.4V50.6M388 49.4V50.6M391 49.4V50.6M394 49.4V50.6M397 49.4V50.6M400 2.0V98.0M403 11.7V88.3M406 2.0V98.0M409 2.0V98.0M412 2.0V98.0M415 2.0V98.0M418 14.7V85.3M421 15.0V85.0M424 2.0V98.0M427 4.9V95.1M430 2.3V97.7M433 15.1V84.9M436 30.7V69.3M439 21.1V78.9M442 15.8V84.2M445 22.6V77.4M448 14.9V85.1M451 12.9V87.1M454 40.2V59.8M457 30.4V69.6M460 42.0V58.0M463 2.0V98.0M466 6.5V93.5M469 38.3V61.7M472 49.4V50.6M475 2.0V98.0M478 5.6V94.4M481 5.0V95.0M484 25.5V74.5M487 45.2V54.8M490 2.0V98.0M493 5.4V94.6M496 3.2V96.8M499 2.0V98.0M502 33.2V66.8M505 47.7V52.3M508 47.3V52.7M511 49.4V50.6M514 49.4V50.6M517 49.4V50.6M520 49.4V50.6M523 49.4V50.6M526 49.4V50.6M529 49.4V50.6M532 49.4V50.6M535 49.4V50.6M538 49.4V50.6M541 49.4V50.6M544 49.4V50.6M547 49.4V50.6M550 46.0V54.0M553 2.0V98.0M556 2.0V98.0M559 2.1V97.9M562 16.8V83.2M565 36.8V63.2M568 17.1V82.9M571 26.5V73.5M574 25.8V74.2M577 38.1V61.9M580 18.3V81.7M583 17.4V82.6M586 13.3V86.7M589 22.4V77.6M592 29.0V71.0M595 20.8V79.2M598 39.4V60.6M601 13.7V86.3M604 21.4V78.6M607 18.2V81.8M610 43.9V56.1M613 14.6V85.4M616 12.4V87.6M619 2.0V98.0M622 8.7V91.3M625 18.9V81.1M628 7.0V93.0M631 2.0V98.0M634 11.9V88.1M637 21.2V78.8M640 30.1V69.9M643 2.0V98.0M646 7.0V93.0M649 47.0V53.0M652 32.1V67.9M655 25.2V74.8M658 30.1V69.9M661 32.5V67.5M664 31.4V68.6M667 33.2V66.8M670 31.4V68.6M673 28.5V71.5M676 36.4V63.6M679 49.4V50.6M682 49.4V50.6M685 49.4V50.6M688 49.4V50.6M691 49.4V50.6M694 49.4V50.6M697 49.4V50.6M700 49.4V50.6M703 49.4V50.6M706 49.4V50.6M709 49.4V50.6M712 49.4V50.6M715 49.4V50.6M718 49.4V50.6"/></svg><span class="head-line" aria-hidden="true"></span><input type="range" min="0" max="100" step="0.1" value="0" aria-label="Abspielposition"></div>
       <div class="transport"><button type="button" class="play">▶ Anhören</button><span class="clock">0:00 / 0:18</span></div>
       <dl class="readout" aria-live="polite"><div><dt>Lautheit</dt><dd id="r-lufs">−16,2 LUFS</dd></div><div><dt>True Peak</dt><dd id="r-tp">−1,1 dBTP</dd></div><div><dt>Rauschpegel</dt><dd id="r-noise">−58 dBFS</dd></div><div><dt>Sprecherabstand</dt><dd id="r-gap">1,5 dB</dd></div></dl>
@@ -153,6 +156,7 @@
     <li><strong>Brummen und Rumpeln</strong>Brummfilter (50/60 Hz und Obertöne) und Hochpass.</li>
     <li><strong>Knackser und Pausen</strong>Senkt Griffgeräusche und Knackser ab; optionale Pausen-Absenkung für einen dichten Klang.</li>
     <li><strong>Kompressor</strong>Sanfte Dynamikbearbeitung.</li>
+    <li><strong>Acht Presets und ein Assistent</strong>Podcast, Mono, kräftig, Rundfunk, nur KI-Rauschen, Enthallung, Video/Outdoor und Musik/Live, jedes mit klarem „tut / tut nicht“. Ein Assistent schlägt aus ein paar Fragen Einstellungen vor.</li>
     <li><strong>Viele Formate</strong>Eingang: WAV, MP3, M4A/AAC, FLAC, Opus, AIFF. Ausgang: WAV, FLAC, MP3, Opus; AAC mit ffmpeg.</li>
     <li><strong>Metadaten bleiben</strong>Tags, Cover, BWF bext, iXML und Cue-Marker werden übernommen.</li>
     <li><strong>Vor dem Export anhören</strong>A/B-Vorschau mit Wellenformen und Mix-Regler; der Export ist genau das, was du hörst.</li>
@@ -161,22 +165,45 @@
   </ul></div>
 </section>
 
+<section class="row hl" id="presets" aria-labelledby="h-presets">
+  <div class="head"><p class="tag">Neu in 0.6</p><h2 id="h-presets">Acht Presets, jedes sagt, was es tut und was nicht</h2><p>Nimm das Preset, das zu deiner Aufnahme passt. Jedes ist ein Ausgangspunkt: Alle Regler bleiben einstellbar, eigene Presets lassen sich speichern.</p></div>
+  <div class="body scroll"><table class="ledger">
+      <thead><tr><th scope="col">Preset</th><th scope="col">Für</th><th scope="col">Tut</th><th scope="col">Tut nicht</th></tr></thead>
+      <tbody>
+        <tr><td><code>podcast-natural</code></td><td>Eine Stimme, Standard</td><td>KI-Rauschminderung, Brummfilter, Hochpass 70 Hz, Leveler 100 %, leichte Kompression, −16 LUFS</td><td>Keine Enthallung, kein De-Esser; Pausen bleiben natürlich</td></tr>
+        <tr><td><code>podcast-mono</code></td><td>Mono-Dateien</td><td>Wie podcast-natural, aber −19 LUFS (gleich laut wie Stereo mit −16)</td><td>Mischt Stereo nicht selbst auf Mono</td></tr>
+        <tr><td><code>podcast-punchy</code></td><td>Dichte, präsente Stimme</td><td>Pausen fast still (−60 dBFS), Leveler 130 %, Kompressor 60 %, Hochpass 80 Hz</td><td>Weniger Raumton, weniger natürlich; keine Enthallung</td></tr>
+        <tr><td><code>broadcast-r128</code></td><td>Radio und Fernsehen</td><td>Gleiche Bearbeitung wie podcast-natural mit −23 LUFS (EBU R128)</td><td>Keine Pausen-Absenkung, kein De-Esser</td></tr>
+        <tr><td><code>ai-denoise-only</code></td><td>Nur Rauschen aufräumen</td><td>KI-Rauschminderung, dazu Brummfilter bei erkanntem Brummen</td><td>Kein Leveler, Kompressor, keine Normalisierung, kein Hochpass: Pegel, Dynamik und Klang bleiben</td></tr>
+        <tr><td><code>room-dereverb</code></td><td>Wohnung, Büro, halliger Raum</td><td>podcast-natural plus automatische Enthallung (mittel)</td><td>Stimme klingt etwas trockener; nicht für Musik</td></tr>
+        <tr><td><code>video-outdoor</code></td><td>Handy- und Außenaufnahmen</td><td>Hochpass 90 Hz gegen Wind, KI-Rauschminderung, Leveler 130 %, Kompressor 50 %, De-Esser, −16 LUFS</td><td>Keine Enthallung, keine Pausen-Absenkung</td></tr>
+        <tr><td><code>music-live</code></td><td>Musik und Live-Mitschnitte</td><td>Hochpass 30 Hz, Normalisierung auf −16 LUFS, Limiter</td><td>Keine Rauschreduktion, kein Leveler, Kompressor oder Brummfilter: Klang und Dynamik bleiben</td></tr>
+      </tbody>
+    </table>
+    <h3>Unsicher? Frag den Assistenten</h3>
+    <p>Sieben Fragen zur Aufnahme (Material, Ort, Pegel, bekannte Probleme, Klang, Ziel, Ausgabe) ergeben ein Basis-Preset plus einzelne Änderungen, jede mit Begründung. Übernommen wird erst nach deiner Bestätigung. In der App: <strong>Assistent…</strong> neben dem Preset. In der Kommandozeile:</p>
+<pre><code>tiu-audio-leveler preset wizard                                  # fragt im Terminal
+tiu-audio-leveler preset wizard --no-ask --material dialogue --place hall \
+    --problems reverb --target broadcast --save meins.toml         # ohne Rückfragen</code></pre>
+    <p>Musik bekommt nie Rauschreduktion, Leveler oder Kompressor: In unseren Tests mit synthetischen Aufnahmen verbogen die Sprach-Presets das Spektrum von Musik um bis zu 17 dB und änderten ihren Lautheitsumfang von 12 auf 22 LU.</p></div>
+</section>
+
 <section class="row" aria-labelledby="h-prof">
   <div class="head"><h2 id="h-prof">Lautheitsziele</h2><p>Übliche Ziele für die Auslieferung. Prüfe die aktuelle Vorgabe deiner Plattform.</p></div>
   <div class="body scroll"><table class="ledger">
       
       <thead><tr><th scope="col">Ziel</th><th scope="col">Lautheit</th><th scope="col">Einstellung</th></tr></thead>
       <tbody>
-        <tr><td>Podcast (Stereo)</td><td>−16 LUFS</td><td>Preset <code>podcast-stereo</code> (Standard)</td></tr>
+        <tr><td>Podcast (Stereo)</td><td>−16 LUFS</td><td>Preset <code>podcast-natural</code> (Standard)</td></tr>
         <tr><td>Podcast (Mono)</td><td>−19 LUFS</td><td>Preset <code>podcast-mono</code></td></tr>
         <tr><td>YouTube / Streaming-Video</td><td>−14 LUFS</td><td>Ziel-Lautheit −14</td></tr>
-        <tr><td>Rundfunk (EBU R128)</td><td>−23 LUFS</td><td>Preset <code>ebu-r128</code></td></tr>
+        <tr><td>Rundfunk (EBU R128)</td><td>−23 LUFS</td><td>Preset <code>broadcast-r128</code></td></tr>
         <tr><td>Rundfunk (ATSC A/85, USA)</td><td>−24 LUFS</td><td>Ziel-Lautheit −24</td></tr>
       </tbody>
     </table>
 <pre><code>tiu-audio-leveler process aufnahmen/ -r -o fertig/                 # Podcast, −16 LUFS
 tiu-audio-leveler process dialog.wav -o fertig/ --target-lufs -14   # YouTube-Video
-tiu-audio-leveler process interview.wav -o fertig/ --preset ebu-r128 # Rundfunk</code></pre></div>
+tiu-audio-leveler process interview.wav -o fertig/ --preset broadcast-r128 # Rundfunk</code></pre></div>
 </section>
 
 <section class="download" id="start" aria-labelledby="h-start">
@@ -201,6 +228,7 @@ tiu-audio-leveler process interview.wav -o fertig/ --preset ebu-r128 # Rundfunk<
       <pre><code>xattr -dr com.apple.quarantine "/Applications/TIU Audio Leveler.app"</code></pre>
       <p>Für das Kommandozeilenprogramm im entpackten Ordner: <code>xattr -d com.apple.quarantine ./tiu-audio-leveler</code>. Tipp: <code>xattr -dr com.apple.quarantine </code> (mit Leerzeichen am Ende) eintippen und die App ins Terminalfenster ziehen – dann wird ihr Pfad eingesetzt.</p>
     </details>
+<details><summary>Welches Preset nehme ich für Musik oder einen Konzertmitschnitt?</summary><p><code>music-live</code>. Es filtert nur Rumpeln, normalisiert auf −16 LUFS und begrenzt Spitzen. Die Sprach-Presets sind für Stimmen gemacht: Rauschreduktion, Leveler und Kompressor verändern Klang und Dynamik von Musik. Der Assistent wählt es bei der Antwort „Musik / Konzert“.</p></details>
 <details><summary>Verlassen meine Aufnahmen den Computer?</summary><p>Nein. Alles läuft offline. Kein Konto, kein Upload, keine Telemetrie.</p></details>
 <details><summary>Ist TIU Audio Leveler kostenlos?</summary><p>Ja. Es ist Open Source unter MIT oder Apache-2.0, privat und kommerziell nutzbar.</p></details>
   </div>

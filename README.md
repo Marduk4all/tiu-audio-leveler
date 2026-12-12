@@ -38,7 +38,7 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 
 ### 🎙 Podcasts
 - **Interviews and round tables:** guests on different microphones, or remote guests recorded at very different levels, end up at the same loudness.
-- **Pauses:** pauses stay natural, or nearly silent with the `podcast-kraeftig` preset.
+- **Pauses:** pauses stay natural, or nearly silent with the `podcast-punchy` preset.
 - **Loudness target:** −16 LUFS by default, as recommended by most podcast platforms. Use `podcast-mono` (−19 LUFS) for mono shows.
 - **Whole seasons:** album mode applies one shared gain to all episodes, so they sound the same to each other.
 
@@ -56,7 +56,7 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 - **Consistent chapters:** many recording sessions end up at the same loudness, with a controlled peak level.
 
 ### 📻 Radio and broadcast
-- **EBU R128:** the `ebu-r128` preset (−23 LUFS) keeps the natural room tone.
+- **EBU R128:** the `broadcast-r128` preset (−23 LUFS) keeps the natural room tone.
 - **Archiving:** a JSON report records all measurements for documentation and QA.
 
 ---
@@ -65,7 +65,7 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 
 | | |
 |---|---|
-| **Adaptive leveler** | Evens out speakers and phrases of different loudness. Gain changes happen in pauses, and pauses are not raised. The strength defaults to 100 % (speakers equally loud) and can be set up to 130 % (overcorrection, used by the `podcast-kraeftig` preset) for large changes in microphone distance. |
+| **Adaptive leveler** | Evens out speakers and phrases of different loudness. Gain changes happen in pauses, and pauses are not raised. The strength defaults to 100 % (speakers equally loud) and can be set up to 130 % (overcorrection, used by the `podcast-punchy` preset) for large changes in microphone distance. |
 | **Noise reduction** | AI noise reduction (DeepFilterNet3, built in, offline) is the default: it also removes keyboard and click noises and noise that changes over time. Strength 6–100 dB (default 60). Alternatively the faster spectral method (`--spectral`) with a noise profile found automatically in the quietest pauses of each file, or learned once from a room-tone recording. |
 | **Handling-noise removal** | Detects low-frequency knocks and microphone handling noise, lowers them, and keeps the leveler from boosting them. |
 | **Compressor** | Gently catches short loud moments such as laughter and exclamations. |
@@ -74,7 +74,7 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 | **True-peak limiter** | 8× oversampling, default −1 dBTP, safe for MP3/AAC encoding. |
 | **High-pass filter** | Removes rumble and footstep noise. |
 | **Preview with A/B listening** | Process one file with the current settings, see original and result as waveforms (zoom, scroll) and switch between them while listening, optionally at matched loudness. A mix slider blends original and result like a dry/wet control, and the export contains exactly that mix. |
-| **Presets** | `podcast-stereo`, `podcast-mono`, `podcast-kraeftig` (punchy), `ebu-r128`, `ki-rauschminderung` (AI noise reduction only, no leveling), plus your own TOML presets that the app and the command line share. |
+| **Presets** | `podcast-natural`, `podcast-mono`, `podcast-punchy` (punchy), `broadcast-r128`, `ai-denoise-only` (AI noise reduction only, no leveling), `room-dereverb` (with dereverb), `video-outdoor` (phone and outdoors), `music-live` (music: sound and dynamics stay untouched), plus your own TOML presets that the app and the command line share. A **wizard** (app: “Wizard…”, command line: `preset wizard`) asks a few questions about the recording and suggests settings with reasons. |
 | **Reports** | Console table and JSON report (with schema) with loudness, true peak, LRA, noise level and gain changes per file. |
 | **Safe** | Never modifies originals, writes no half-finished files, gives byte-identical results for the same input, and handles files several hours long with nearly constant memory use. |
 | **Formats** | Input: WAV/RF64, MP3, M4A/AAC/ALAC, FLAC, OGG Vorbis, Opus, AIFF. Output: WAV, FLAC, MP3, Opus built in; AAC (M4A) needs an installed `ffmpeg`. |
@@ -89,10 +89,10 @@ You can use it as a **desktop app** (macOS, Windows, Linux) or as the **command-
 
 | Destination | Target | How |
 |---|---|---|
-| Podcast (stereo) | −16 LUFS | preset `podcast-stereo` (default) |
+| Podcast (stereo) | −16 LUFS | preset `podcast-natural` (default) |
 | Podcast (mono) | −19 LUFS | preset `podcast-mono` |
 | YouTube / streaming video | −14 LUFS | `--target-lufs -14` or the "Target loudness" setting |
-| Broadcast (EBU R128) | −23 LUFS | preset `ebu-r128` |
+| Broadcast (EBU R128) | −23 LUFS | preset `broadcast-r128` |
 | Broadcast (ATSC A/85, US) | −24 LUFS | `--target-lufs -24` |
 
 Platform recommendations change over time, so check your platform's current delivery specification.
@@ -145,10 +145,10 @@ tiu-audio-leveler process recordings/ -r -o done/
 tiu-audio-leveler process dialogue.wav -o done/ --target-lufs -14
 
 # Broadcast: EBU R128 (−23 LUFS), 24 bit, with JSON report
-tiu-audio-leveler process interview.wav -o done/ --preset ebu-r128 --bit-depth 24 --report-json report.json
+tiu-audio-leveler process interview.wav -o done/ --preset broadcast-r128 --bit-depth 24 --report-json report.json
 
 # Punchier podcast sound: near-silent pauses, denser
-tiu-audio-leveler process recordings/ -o done/ --preset podcast-kraeftig
+tiu-audio-leveler process recordings/ -o done/ --preset podcast-punchy
 
 # A whole season with one shared gain (relative differences stay)
 tiu-audio-leveler process season/ -o done/ --loudness-mode album

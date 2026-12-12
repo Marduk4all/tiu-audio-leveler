@@ -129,11 +129,30 @@ fn choice_en(de: &str) -> Option<&'static str> {
 
 fn preset_en(name: &str) -> &'static str {
     match name {
-        "podcast-stereo" => "natural, −16 LUFS (default)",
-        "podcast-mono" => "natural, −19 LUFS (mono podcast)",
-        "podcast-kraeftig" => "punchy: near-silent pauses, denser, −16 LUFS",
-        "ebu-r128" => "broadcast, −23 LUFS, natural room tone",
-        "ki-rauschminderung" => "AI noise reduction only (with automatic hum filter), no leveling",
+        "podcast-natural" => {
+            "Default for speech, −16 LUFS: AI noise reduction, hum filter, high-pass 70 Hz, leveler 100 %, light compression. Pauses stay natural; no dereverb, no de-esser."
+        }
+        "podcast-mono" => {
+            "Like podcast-natural, but −19 LUFS for mono files (as loud as stereo at −16). Does not mix stereo down to mono by itself."
+        }
+        "podcast-punchy" => {
+            "Punchy, −16 LUFS: near-silent pauses (−60 dBFS), leveler 130 %, compressor 60 %, high-pass 80 Hz. Less room tone, less natural; no dereverb."
+        }
+        "broadcast-r128" => {
+            "Broadcast, −23 LUFS (EBU R128): same processing as podcast-natural, just quieter. No pause lowering, no de-esser."
+        }
+        "ai-denoise-only" => {
+            "AI noise reduction and hum filter (if hum is detected) only. Level, dynamics and tone are otherwise untouched: no leveler, no compressor, no normalization, no high-pass."
+        }
+        "room-dereverb" => {
+            "Like podcast-natural, plus automatic dereverb (medium) for home, office, reverberant rooms. Speech sounds slightly drier; not for music."
+        }
+        "video-outdoor" => {
+            "Phone and outdoors, −16 LUFS: high-pass 90 Hz against wind, AI noise reduction, leveler 130 %, compressor 50 %, de-esser. No dereverb, no pause lowering."
+        }
+        "music-live" => {
+            "Music and live recordings, −16 LUFS: only high-pass 30 Hz, normalization and limiter. No noise reduction, no leveler, no compressor, no hum filter: sound and dynamics stay."
+        }
         _ => "",
     }
 }

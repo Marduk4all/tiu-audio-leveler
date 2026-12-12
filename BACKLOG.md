@@ -72,6 +72,7 @@ Opus war zunächst über `ffmpeg` entschieden (2026-12-05) und ist seit dem 2026
 | B10 | Mehrere Rauschprofile pro Datei | P2 | M | mittel | entfällt weitgehend, wenn B2 gut ist |
 | B11 ✅ | Normalisierung nach Dialog-Lautheit und RMS (ACX/Audible), Dual-Mono, Peak „Auto“ | P2 | S–M | niedrig | |
 | B12 | Sprache isolieren (alles außer Stimme entfernen) | P3 | M | mittel | nach B2 |
+| B14 ✅ | Anwendungs-Presets (`raum-enthallt`, `video-outdoor`, `konzert-musik`) und Preset-Assistent (App und `preset wizard`) | P2 | M | niedrig | Szenarientest 2026-12-11 (`tests/preset_scenarios.rs`, `tests/controls.rs`). Offen: Hörtest mit echten Aufnahmen, besonders KI-Rauschminderung bei Wind und Video; Musik/Sprache-Erkennung (B8) würde den Assistenten für gemischtes Material ersetzen. |
 | B13 | Bandbreitenerweiterung, „Studio Voice“ (Stimme rekonstruieren) | – | XL | hoch | generative Modelle, verfälscht möglicherweise das Original |
 
 ### C. Mehrspur

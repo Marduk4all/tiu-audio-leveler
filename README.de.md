@@ -38,7 +38,7 @@ Es gibt das Programm als **Desktop-App** (macOS, Windows, Linux) und als **Komma
 
 ### 🎙 Podcasts
 - **Interviews und Gesprächsrunden:** Gäste an verschiedenen Mikrofonen oder sehr unterschiedlich laut aufgenommene Remote-Gäste landen auf derselben Lautheit.
-- **Pausen:** Pausen bleiben natürlich, oder werden mit dem Preset `podcast-kraeftig` fast still.
+- **Pausen:** Pausen bleiben natürlich, oder werden mit dem Preset `podcast-punchy` fast still.
 - **Lautheitsziel:** standardmäßig −16 LUFS, wie von den meisten Podcast-Plattformen empfohlen. Für Mono-Sendungen `podcast-mono` (−19 LUFS).
 - **Ganze Staffeln:** Der Album-Modus gibt allen Folgen einen gemeinsamen Gain, damit sie untereinander gleich klingen.
 
@@ -56,7 +56,7 @@ Es gibt das Programm als **Desktop-App** (macOS, Windows, Linux) und als **Komma
 - **Gleichmäßige Kapitel:** Viele Aufnahmesitzungen landen auf derselben Lautheit, mit kontrolliertem Spitzenpegel.
 
 ### 📻 Radio und Rundfunk
-- **EBU R128:** Das Preset `ebu-r128` (−23 LUFS) erhält den natürlichen Raumton.
+- **EBU R128:** Das Preset `broadcast-r128` (−23 LUFS) erhält den natürlichen Raumton.
 - **Archivierung:** Ein JSON-Report hält alle Messwerte für Dokumentation und Qualitätskontrolle fest.
 
 ---
@@ -65,7 +65,7 @@ Es gibt das Programm als **Desktop-App** (macOS, Windows, Linux) und als **Komma
 
 | | |
 |---|---|
-| **Adaptiver Leveler** | Gleicht unterschiedlich laute Sprecher und Phrasen an. Die Wechsel liegen in den Pausen, Pausen werden nicht angehoben. Die Stärke ist standardmäßig 100 % (Sprecher gleich laut) und reicht bis 130 % (Überkorrektur, im Preset `podcast-kraeftig`) für große Abstandswechsel zum Mikrofon. |
+| **Adaptiver Leveler** | Gleicht unterschiedlich laute Sprecher und Phrasen an. Die Wechsel liegen in den Pausen, Pausen werden nicht angehoben. Die Stärke ist standardmäßig 100 % (Sprecher gleich laut) und reicht bis 130 % (Überkorrektur, im Preset `podcast-punchy`) für große Abstandswechsel zum Mikrofon. |
 | **Rauschreduktion** | Alternativ das schnellere spektrale Verfahren (`--spectral`) mit einem Rauschprofil, das automatisch in den ruhigsten Pausen jeder Datei gefunden oder einmal aus einer Raumton-Aufnahme gelernt wird. **Standard ist die KI-Rauschminderung** (DeepFilterNet3, fest eingebaut, offline), die auch Tastatur- und Klickgeräusche und wechselndes Rauschen entfernt; Stärke 6–100 dB (Standard 60). |
 | **Griffgeräusche entfernen** | Erkennt tieffrequente Knackser und Griffgeräusche am Mikrofon, senkt sie ab und verhindert, dass der Leveler sie anhebt. |
 | **Kompressor** | Fängt kurze laute Momente wie Lachen und Ausrufe sanft ab. |
@@ -74,7 +74,7 @@ Es gibt das Programm als **Desktop-App** (macOS, Windows, Linux) und als **Komma
 | **True-Peak-Limiter** | 8-faches Oversampling, Standard −1 dBTP, sicher für MP3/AAC. |
 | **Hochpass** | Entfernt Rumpeln und Trittschall. |
 | **Vorschau mit A/B-Vergleich** | Eine Datei mit den aktuellen Einstellungen rechnen, Original und Ergebnis als Wellenform sehen (zoomen, scrollen) und beim Abhören umschalten, wahlweise bei gleicher Lautheit. Ein Mix-Regler mischt Original und Ergebnis wie ein Dry/Wet-Regler; der Export enthält genau diese Mischung. |
-| **Presets** | `podcast-stereo`, `podcast-mono`, `podcast-kraeftig`, `ebu-r128`, `ki-rauschminderung` (nur KI-Rauschminderung, kein Leveling), dazu eigene TOML-Presets, die App und Kommandozeile gemeinsam nutzen. |
+| **Presets** | `podcast-natural`, `podcast-mono`, `podcast-punchy`, `broadcast-r128`, `ai-denoise-only` (nur KI-Rauschminderung, kein Leveling), `room-dereverb` (mit Enthallung), `video-outdoor` (Handy und draußen), `music-live` (Musik, Klang und Dynamik bleiben), dazu eigene TOML-Presets, die App und Kommandozeile gemeinsam nutzen. Ein **Assistent** (App: „Assistent…“, Kommandozeile: `preset wizard`) stellt ein paar Fragen zur Aufnahme und schlägt Einstellungen samt Begründung vor. |
 | **Reports** | Tabelle in der Konsole und JSON-Report (mit Schema) mit Lautheit, True Peak, LRA, Rauschpegel und Gain-Änderungen je Datei. |
 | **Sicher** | Verändert nie die Originale, schreibt keine halbfertigen Dateien, liefert bei gleicher Eingabe byte-identische Ergebnisse und verarbeitet auch stundenlange Dateien mit nahezu konstantem Speicherbedarf. |
 | **Formate** | Eingabe: WAV/RF64, MP3, M4A/AAC/ALAC, FLAC, OGG Vorbis, Opus, AIFF. Ausgabe: WAV, FLAC, MP3, Opus eingebaut; AAC (M4A) braucht ein installiertes `ffmpeg`. |
@@ -89,10 +89,10 @@ Es gibt das Programm als **Desktop-App** (macOS, Windows, Linux) und als **Komma
 
 | Ziel | Lautheit | So geht's |
 |---|---|---|
-| Podcast (Stereo) | −16 LUFS | Preset `podcast-stereo` (Standard) |
+| Podcast (Stereo) | −16 LUFS | Preset `podcast-natural` (Standard) |
 | Podcast (Mono) | −19 LUFS | Preset `podcast-mono` |
 | YouTube / Streaming-Video | −14 LUFS | `--target-lufs -14` oder die Einstellung „Ziel-Lautheit“ |
-| Rundfunk (EBU R128) | −23 LUFS | Preset `ebu-r128` |
+| Rundfunk (EBU R128) | −23 LUFS | Preset `broadcast-r128` |
 | Rundfunk (ATSC A/85, USA) | −24 LUFS | `--target-lufs -24` |
 
 Die Empfehlungen der Plattformen ändern sich mit der Zeit, prüfe deshalb die aktuellen Vorgaben deiner Plattform.
@@ -145,10 +145,10 @@ tiu-audio-leveler process aufnahmen/ -r -o fertig/
 tiu-audio-leveler process dialog.wav -o fertig/ --target-lufs -14
 
 # Rundfunk: EBU R128 (−23 LUFS), 24 bit, mit JSON-Report
-tiu-audio-leveler process interview.wav -o fertig/ --preset ebu-r128 --bit-depth 24 --report-json report.json
+tiu-audio-leveler process interview.wav -o fertig/ --preset broadcast-r128 --bit-depth 24 --report-json report.json
 
 # Kräftigerer Podcast-Klang: Pausen fast still, dichter
-tiu-audio-leveler process aufnahmen/ -o fertig/ --preset podcast-kraeftig
+tiu-audio-leveler process aufnahmen/ -o fertig/ --preset podcast-punchy
 
 # Ganze Staffel mit gemeinsamem Gain (relative Unterschiede bleiben)
 tiu-audio-leveler process staffel/ -o fertig/ --loudness-mode album

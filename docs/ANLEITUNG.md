@@ -126,7 +126,7 @@ Eingaben können einzelne Audiodateien und Ordner sein (Formate: Abschnitt 9). M
 
 | Option | Wirkung |
 |---|---|
-| `--preset <name or datei.toml>` | `podcast-stereo` (Default, natürlich, −16 LUFS), `podcast-kraeftig` (Pausen fast still, dichter, Leveler 130 %), `podcast-mono` (−19), `ebu-r128` (−23), `ki-rauschminderung` (nur KI-Rauschminderung, kein Leveling) oder eigene Datei |
+| `--preset <name or datei.toml>` | `podcast-natural` (Default, natürlich, −16 LUFS), `podcast-punchy` (Pausen fast still, dichter, Leveler 130 %), `podcast-mono` (−19), `broadcast-r128` (−23), `ai-denoise-only` (nur KI-Rauschminderung, kein Leveling), `room-dereverb` (wie Default plus Enthallung), `video-outdoor` (Handy/draußen: Hochpass 90 Hz, Leveler 130 %, De-Esser), `music-live` (Musik: keine Rauschreduktion, kein Leveler/Kompressor, nur −16 LUFS und Limiter) oder eigene Datei. Die früheren deutschen Namen (`podcast-stereo`, `podcast-kraeftig`, `ebu-r128`, `ki-rauschminderung`, `raum-enthallt`, `konzert-musik`) gelten weiter |
 | `--target-lufs <LUFS>` | Ziel-Lautheit, z. B. `--target-lufs -18` |
 | `--ceiling-dbtp <dBTP>` | Obergrenze des True Peak, z. B. `--ceiling-dbtp -2` |
 | `--ceiling-auto` | Obergrenze nach Ausgabeformat wählen (verlustfrei −1, MP3/AAC/Opus ab 128 kbit/s −1,5, darunter −2 dBTP) |
@@ -150,7 +150,7 @@ Eingaben können einzelne Audiodateien und Ordner sein (Formate: Abschnitt 9). M
 | `--dereverb auto\|always\|off` | Enthallung (Default aus): `auto` erkennt den Hall und regelt die Stärke über die Zeit, `always` wirkt durchgehend |
 | `--dereverb-preset mild\|medium\|strong` | Wirkung der Enthallung (Default `medium`) |
 | `--dereverb-strength <0–130>` | Stärke der Enthallung in Prozent (Default 100, über 100 überschossen); schaltet die Enthallung im Modus `auto` ein |
-| `--leveler-strength <0–130>` | Stärke des Levelers in Prozent (Default 100, Preset `podcast-kraeftig` 130, über 100 überkorrigiert) |
+| `--leveler-strength <0–130>` | Stärke des Levelers in Prozent (Default 100, Preset `podcast-punchy` 130, über 100 überkorrigiert) |
 | `--highpass <Hz>` | Hochpass-Frequenz (Default 70) |
 | `--knock-reduction <dB>` | Absenkung der Tiefen in Knacksern (Default 15; 0 = nur erkennen) |
 | `--compression <0–100>` | Kompressor in Prozent (Default 40) |
@@ -170,7 +170,7 @@ Beispiele:
 
 ```bash
 # EBU R128, 24 bit, mit JSON-Report
-tiu-audio-leveler process interview.wav -o fertig/ --preset ebu-r128 --bit-depth 24 --report-json report.json
+tiu-audio-leveler process interview.wav -o fertig/ --preset broadcast-r128 --bit-depth 24 --report-json report.json
 
 # Stärker entrauschen und kontrollieren, was entfernt wurde
 tiu-audio-leveler process interview.wav -o fertig/ --reduction-db 18 --export-delta
@@ -220,11 +220,26 @@ Das Fenster ist von oben nach unten aufgebaut:
    - Ändert man eine Einstellung oder wählt eine andere Datei, weist ein Hinweis darauf hin, dass die Vorschau veraltet ist. Neu gerechnet wird erst beim nächsten Klick auf den Knopf.
    - Im Album-Modus normalisiert die Vorschau die eine Datei für sich; der Export normalisiert alle gemeinsam.
 4. **Exportieren / Abbrechen** am unteren Fensterrand, daneben die Anzahl paralleler Dateien und der Status (bereit, in Arbeit, fertig, abgebrochen) mit Fortschritt gesamt und je Datei. Abbrechen löscht Teildateien.
-   - Jede Datei wird **neben dem Original** abgelegt: `aufnahme.wav` → `aufnahme-leveled-podcast-stereo.wav` (bei einem geladenen Preset dessen Dateiname; die Endung folgt dem neben „Exportieren“ gewählten Ausgabeformat).
+   - Jede Datei wird **neben dem Original** abgelegt: `aufnahme.wav` → `aufnahme-leveled-podcast-natural.wav` (bei einem geladenen Preset dessen Dateiname; die Endung folgt dem neben „Exportieren“ gewählten Ausgabeformat).
    - Gibt es Zieldateien schon, fragt ein Dialog: „Überschreiben“, „Vorhandene überspringen“ oder „Abbrechen“. Originale werden nie verändert.
 5. **Ergebnis:** Tabelle wie in der Konsole, Hinweise, „JSON-Report speichern…“ und „Ordner öffnen“.
 
 ---
+
+### Preset-Assistent
+
+Der Assistent stellt sieben Fragen (Material, Ort, Pegel, bekannte Probleme, Klang, Ziel, Ausgabe) und wählt daraus ein Basis-Preset plus einzelne Änderungen. Jede Änderung steht mit Begründung im Vorschlag; nichts passiert ohne „Übernehmen“.
+
+- **App:** Schaltfläche „Assistent…“ neben dem Preset. Der Vorschlag aktualisiert sich bei jeder Antwort.
+- **Kommandozeile:** `tiu-audio-leveler preset wizard` fragt am Terminal (Enter = Standard). Ohne Terminal oder mit `--no-ask` zählen nur die Argumente, z. B.
+
+```bash
+tiu-audio-leveler preset wizard --no-ask --material dialogue --place hall \
+    --problems reverb,sibilance --target broadcast --save meins.toml
+tiu-audio-leveler process aufnahmen/ -o fertig/ --preset meins.toml
+```
+
+Regeln: Musik bekommt nie Rauschreduktion, Leveler oder Kompressor; Hall und Zischlaute schalten Enthallung bzw. De-Esser ein; Hörbuch (ACX) misst RMS (−20 dBFS), begrenzt auf −3 dBTP und senkt Pausen auf −65 dBFS.
 
 ## 4. Regler: Empfehlungen und Wirkung
 
@@ -237,7 +252,7 @@ Das Fenster ist von oben nach unten aufgebaut:
 
 Was tatsächlich angewendet wurde, steht im Report. Absolut gemeint sind nur Ziel-Lautheit, Spitzen-Grenze und Hochpass-Frequenz.
 
-| Regler | Natürlich (`podcast-stereo`, Default) | Kräftig (`podcast-kraeftig`) | Was sich ändert |
+| Regler | Natürlich (`podcast-natural`, Default) | Kräftig (`podcast-punchy`) | Was sich ändert |
 |---|---|---|---|
 | `--target-lufs` | −16 | −16 | Gesamtlautheit. Plattformen normalisieren meist auf −14 bis −16. |
 | `--ceiling-dbtp` | −1 | −1 | Obergrenze für Spitzen. Höher entlastet den Limiter, riskiert aber Verzerrungen nach MP3/AAC. |
@@ -267,15 +282,15 @@ eingebautes Basis-Preset  ←  Preset-Datei  ←  --set  ←  eigene Flags (--ta
 ### Eigenes Preset
 
 ```bash
-tiu-audio-leveler preset show podcast-stereo > mein.toml
+tiu-audio-leveler preset show podcast-natural > mein.toml
 ```
 
-Die Datei enthält alle Einstellungen. Du kannst alles löschen, was du nicht ändern willst. Fehlende Werte kommen vom Basis-Preset (`base`, Default `podcast-stereo`):
+Die Datei enthält alle Einstellungen. Du kannst alles löschen, was du nicht ändern willst. Fehlende Werte kommen vom Basis-Preset (`base`, Default `podcast-natural`):
 
 ```toml
 schema_version = 1
 name = "funk"
-base = "ebu-r128"        # −23 LUFS als Grundlage
+base = "broadcast-r128"        # −23 LUFS als Grundlage
 
 [denoise]
 reduction_db = 15.0
@@ -494,7 +509,7 @@ In der Aufnahme gibt es kaum ruhige Pausen. Hilfreich ist eine kurze Raumton-Auf
 Erhöhe `--knock-reduction` (z. B. 25). Wird ein Knackser nicht erkannt, weil er auch viel Energie im Sprachband hat, hilft ein höherer Wert für `--set knock.max_speech_to_low_db=-12`. Dann steigt aber das Risiko, dass sehr tiefe Sprachlaute mit abgesenkt werden.
 
 **Die Pausen sollen leiser sein.**
-Nutze `--pause-floor -60` oder das Preset `podcast-kraeftig`. Hört man das Rauschen an den Pausengrenzen kommen und gehen, wähle ein höheres Ziel (z. B. −55) oder senke die Rauschreduktion zusätzlich mit `--reduction-db 15`.
+Nutze `--pause-floor -60` oder das Preset `podcast-punchy`. Hört man das Rauschen an den Pausengrenzen kommen und gehen, wähle ein höheres Ziel (z. B. −55) oder senke die Rauschreduktion zusätzlich mit `--reduction-db 15`.
 
 **Die Rauschreduktion klingt blubbernd oder metallisch.**
 Senke `--reduction-db` (z. B. auf 8). Höre mit `--export-delta`, was entfernt wird. In der Delta-Datei sollte keine Sprache zu hören sein.

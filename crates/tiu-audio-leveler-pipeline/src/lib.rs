@@ -26,6 +26,7 @@ mod report;
 mod settings;
 mod stages;
 mod sync;
+pub mod wizard;
 
 pub use batch::run_batch;
 pub use job::{

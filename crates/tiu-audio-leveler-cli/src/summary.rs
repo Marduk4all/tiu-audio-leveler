@@ -433,7 +433,7 @@ const PRESET_COMMENTS: &[(&str, &str)] = &[
 pub fn annotate_preset(toml: &str) -> String {
     let mut out = String::from(
         "# Preset für TIU Audio Leveler. Nicht genannte Werte kommen vom Basis-Preset (`base`,\n\
-         # Default podcast-stereo); Werte lassen sich auch einzeln mit --set ändern.\n",
+         # Default podcast-natural); Werte lassen sich auch einzeln mit --set ändern.\n",
     );
     let mut section = String::new();
     for line in toml.lines() {

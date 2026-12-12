@@ -65,7 +65,7 @@ fn file_label(preset: &str) -> String {
     if s.is_empty() { "preset".into() } else { s }
 }
 
-/// Zieldatei neben der Eingabe: `aufnahme.wav` → `aufnahme-leveled-podcast-stereo.wav`.
+/// Zieldatei neben der Eingabe: `aufnahme.wav` → `aufnahme-leveled-podcast-natural.wav`.
 pub fn output_path(input: &Path, preset: &str, format: OutputFormat) -> PathBuf {
     let stem = input.file_stem().and_then(|s| s.to_str()).unwrap_or("out");
     let ext = output_extension(input, format);
@@ -201,10 +201,10 @@ mod tests {
         assert_eq!(
             output_path(
                 Path::new("/a/b/Abstand.WAV"),
-                "podcast-stereo",
+                "podcast-natural",
                 OutputFormat::Wav
             ),
-            PathBuf::from("/a/b/Abstand-leveled-podcast-stereo.WAV")
+            PathBuf::from("/a/b/Abstand-leveled-podcast-natural.WAV")
         );
         assert_eq!(
             output_path(Path::new("x.wav"), "mein preset/1", OutputFormat::Mp3),

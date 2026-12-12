@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tiu_audio_leveler_cli::summary::{FileOutcome, JsonMeta, Status, annotate_preset, write_json};
+use tiu_audio_leveler_pipeline::wizard;
 use tiu_audio_leveler_pipeline::{
     CancelToken, DryMix, LoudnessMode, Metadata, PARAM_GROUPS, PARAMS, PRESET_NAMES, ParamKind,
     ParamSpec, Pass, ProgressSink, Settings, lookup, measure_dry_mix, param, settings_table,
@@ -213,6 +214,8 @@ pub struct App {
     message: Option<(bool, String)>,
     /// Offene Rückfrage: diese Zieldateien existieren schon.
     confirm: Option<Vec<PathBuf>>,
+    /// Offener Preset-Assistent mit den bisherigen Antworten.
+    wizard: Option<wizard::Answers>,
     /// Audiodateien der Eingaben (Auswahl für die Vorschau).
     preview_files: Vec<PathBuf>,
     preview_file: Option<PathBuf>,
@@ -239,6 +242,13 @@ pub struct App {
     logo: Option<(f32, egui::TextureHandle)>,
 }
 
+/// „Gruppe: Bezeichnung“ eines Reglers in der gewählten Sprache.
+fn settings_label(l: Lang, key: &str) -> String {
+    tiu_audio_leveler_pipeline::param(key).map_or(key.to_string(), |p| {
+        format!("{}: {}", l.group(p.group), l.param(p).0)
+    })
+}
+
 fn default_jobs() -> usize {
     std::thread::available_parallelism()
         .map(|n| n.get())
@@ -258,12 +268,13 @@ impl App {
             base: settings.clone(),
             settings,
             metadata: Metadata::default(),
-            preset_label: "podcast-stereo".into(),
+            preset_label: "podcast-natural".into(),
             jobs: default_jobs(),
             running: None,
             finished: None,
             message: None,
             confirm: None,
+            wizard: None,
             preview_files: Vec::new(),
             preview_file: None,
             preview: None,
@@ -730,6 +741,116 @@ impl App {
         }
     }
 
+    /// Preset-Assistent: Fragen, Vorschlag mit Begründung, Übernehmen.
+    fn ui_wizard(&mut self, ctx: &egui::Context) {
+        let Some(mut answers) = self.wizard.clone() else {
+            return;
+        };
+        let l = self.lang;
+        let tx = |t: wizard::Text| if l == Lang::De { t.de } else { t.en };
+        let mut open = true;
+        let mut apply = false;
+        let mut cancel = false;
+        egui::Window::new(l.t("Preset-Assistent", "Preset wizard"))
+            .open(&mut open)
+            .collapsible(false)
+            .default_width(620.0)
+            .default_height(640.0)
+            .show(ctx, |ui| {
+                egui::ScrollArea::vertical()
+                    .max_height(520.0)
+                    .show(ui, |ui| {
+                        for q in &wizard::QUESTIONS {
+                            ui.add_space(6.0);
+                            ui.label(egui::RichText::new(tx(q.title)).strong());
+                            for c in q.choices {
+                                let label = format!("{} – {}", tx(c.label), tx(c.help));
+                                if q.multi {
+                                    let mut on = answers.problems.contains(&c.id);
+                                    if ui.checkbox(&mut on, label).changed() {
+                                        answers.problems.retain(|p| *p != c.id);
+                                        if on {
+                                            answers.problems.push(c.id);
+                                        }
+                                    }
+                                } else {
+                                    let slot = match q.id {
+                                        "material" => &mut answers.material,
+                                        "place" => &mut answers.place,
+                                        "levels" => &mut answers.levels,
+                                        "style" => &mut answers.style,
+                                        "target" => &mut answers.target,
+                                        _ => &mut answers.channels,
+                                    };
+                                    if ui.radio(*slot == c.id, label).clicked() {
+                                        *slot = c.id;
+                                    }
+                                }
+                            }
+                        }
+                        ui.add_space(10.0);
+                        ui.separator();
+                        let r = wizard::recommend(&answers);
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "{} {}",
+                                l.t("Vorschlag, Basis:", "Suggestion, based on:"),
+                                r.base
+                            ))
+                            .strong()
+                            .color(theme::ACCENT),
+                        );
+                        if r.changes.is_empty() {
+                            ui.label(l.t("Keine Änderungen nötig.", "No changes needed."));
+                        }
+                        for c in &r.changes {
+                            let name = settings_label(l, c.key);
+                            ui.label(format!("{name} = {}  ({})", c.value, tx(c.why)));
+                        }
+                        for n in &r.notes {
+                            ui.label(egui::RichText::new(tx(*n)).weak());
+                        }
+                    });
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui
+                        .add(
+                            egui::Button::new(
+                                egui::RichText::new(l.t("Übernehmen", "Apply"))
+                                    .color(egui::Color32::WHITE),
+                            )
+                            .fill(theme::ACCENT),
+                        )
+                        .clicked()
+                    {
+                        apply = true;
+                    }
+                    if ui.button(l.t("Abbrechen", "Cancel")).clicked() {
+                        cancel = true;
+                    }
+                });
+            });
+        if apply {
+            let r = wizard::recommend(&answers);
+            self.settings = r.settings;
+            self.base = self.settings.clone();
+            self.preset_label = "assistent".into();
+            self.wizard = None;
+            self.message = Some((
+                false,
+                l.t(
+                    "Vorschlag des Assistenten übernommen; Werte lassen sich weiter anpassen.",
+                    "Wizard suggestion applied; you can keep adjusting the values.",
+                )
+                .to_string(),
+            ));
+        } else if cancel || !open {
+            self.wizard = None;
+        } else {
+            self.wizard = Some(answers);
+        }
+    }
+
     fn ui_presets(&mut self, ui: &mut egui::Ui) {
         let l = self.lang;
         ui.horizontal_wrapped(|ui| {
@@ -784,6 +905,16 @@ impl App {
                     ),
                     Err(e) => (true, format!("{}: {e}", path.display())),
                 });
+            }
+            if ui
+                .button(l.t("Assistent…", "Wizard…"))
+                .on_hover_text(l.t(
+                    "Ein paar Fragen zur Aufnahme beantworten und Einstellungen vorschlagen lassen",
+                    "Answer a few questions about the recording and get suggested settings",
+                ))
+                .clicked()
+            {
+                self.wizard = Some(wizard::Answers::default());
             }
             if ui
                 .button(l.t("Zurücksetzen", "Reset"))
@@ -1956,13 +2087,12 @@ impl eframe::App for App {
                         ui.label(egui::RichText::new(format!("v{VERSION}")).small().weak())
                             .on_hover_text(l.t("Programmversion", "Program version"));
                     });
+                    // Untertitel (Produktname) bleibt in beiden Sprachen englisch.
                     ui.label(
-                        egui::RichText::new(
-                            l.t("Intelligenter Sprachausgleich", "Smart Voice Leveling"),
-                        )
-                        .size(15.0)
-                        .strong()
-                        .color(theme::TEAL),
+                        egui::RichText::new("Smart Voice Leveling")
+                            .size(15.0)
+                            .strong()
+                            .color(theme::TEAL),
                     )
                     .on_hover_text(l.t(
                         "Smart Voice Leveling: Die ganze Aufnahme wird zuerst analysiert – \
@@ -2021,6 +2151,7 @@ impl eframe::App for App {
             });
         });
         self.ui_confirm(&ctx);
+        self.ui_wizard(&ctx);
         let l = self.lang;
         egui::CentralPanel::default().show(ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
@@ -2135,7 +2266,7 @@ mod tests {
         let t = frame(&ctx, &mut app, vec![]);
         let all: Vec<&str> = t.iter().map(|(s, _)| s.as_str()).collect();
         assert!(all.iter().any(|s| s.contains("Status: fertig")), "{all:?}");
-        assert!(dir.join("a-leveled-podcast-stereo.wav").exists());
+        assert!(dir.join("a-leveled-podcast-natural.wav").exists());
 
         // Zweiter Export: Rückfrage, „Überschreiben“ startet.
         let click = |app: &mut App, label: &str| {

@@ -20,7 +20,7 @@ body:
       label: Steps to reproduce
       description: The command you ran, or the clicks in the app.
       placeholder: |
-        tiu-audio-leveler process interview.wav -o done/ --preset podcast-stereo
+        tiu-audio-leveler process interview.wav -o done/ --preset podcast-natural
   - type: dropdown
     id: interface
     attributes:

@@ -48,7 +48,7 @@ fn process_folder_recursive_with_json_report() {
         "-o",
         s(&out),
         "--preset",
-        "ebu-r128",
+        "broadcast-r128",
         // Testsignal ist künstlich; die KI würde es als Rauschen entfernen.
         "--spectral",
         "--report-json",
@@ -130,6 +130,38 @@ fn broken_file_does_not_stop_batch() {
         .filter(|e| e.file_name().to_string_lossy().ends_with(".partial"))
         .collect();
     assert!(leftovers.is_empty());
+}
+
+#[test]
+fn wizard_writes_a_loadable_preset() {
+    let dir = setup("cli-wizard");
+    let out = dir.join("assistent.toml");
+    let o = tiu_audio_leveler(&[
+        "preset",
+        "wizard",
+        "--no-ask",
+        "--material",
+        "music",
+        "--target",
+        "online-video",
+        "--save",
+        s(&out),
+    ]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let text = String::from_utf8_lossy(&o.stdout);
+    assert!(
+        text.contains("music-live") && text.contains("-14.0"),
+        "{text}"
+    );
+    // Die Datei lässt sich als Preset laden: Musik bleibt unbearbeitet.
+    let o = tiu_audio_leveler(&["preset", "show", s(&out)]);
+    assert!(o.status.success());
+    let toml = String::from_utf8_lossy(&o.stdout);
+    assert!(toml.contains("target_lufs = -14.0"), "{toml}");
+    // Falsche Antwort: klare Meldung, Exit-Code 2.
+    let o = tiu_audio_leveler(&["preset", "wizard", "--no-ask", "--place", "mond"]);
+    assert_eq!(o.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("mond"));
 }
 
 #[test]
@@ -351,11 +383,11 @@ fn preset_layering_and_set() {
     let a = dir.join("in/a.wav");
     let out = dir.join("out");
 
-    // Preset-Datei auf Basis ebu-r128, dann --set, dann eigenes Flag.
+    // Preset-Datei auf Basis broadcast-r128, dann --set, dann eigenes Flag.
     let preset = dir.join("funk.toml");
     std::fs::write(
         &preset,
-        "schema_version = 1\nname = \"funk\"\nbase = \"ebu-r128\"\n\n[leveler]\nstrength = 0.3\n",
+        "schema_version = 1\nname = \"funk\"\nbase = \"broadcast-r128\"\n\n[leveler]\nstrength = 0.3\n",
     )
     .unwrap();
     let json = dir.join("r.json");
