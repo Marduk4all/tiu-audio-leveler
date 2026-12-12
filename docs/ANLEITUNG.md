@@ -228,6 +228,10 @@ Das Fenster ist von oben nach unten aufgebaut:
 
 ### Preset-Assistent
 
+<p align="center">
+  <img src="images/gui-wizard-de.png" width="420" alt="Preset-Assistent: Fragen zu Material, Ort, Pegel, bekannten Problemen und Klang">
+</p>
+
 Der Assistent stellt sieben Fragen (Material, Ort, Pegel, bekannte Probleme, Klang, Ziel, Ausgabe) und wählt daraus ein Basis-Preset plus einzelne Änderungen. Jede Änderung steht mit Begründung im Vorschlag; nichts passiert ohne „Übernehmen“.
 
 - **App:** Schaltfläche „Assistent…“ neben dem Preset. Der Vorschlag aktualisiert sich bei jeder Antwort.

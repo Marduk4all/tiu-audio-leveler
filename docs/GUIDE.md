@@ -235,6 +235,10 @@ The window is laid out from top to bottom:
 
 ### Preset wizard
 
+<p align="center">
+  <img src="images/gui-wizard-en.png" width="420" alt="Preset wizard: questions about material, place, level, known problems and sound">
+</p>
+
 The wizard asks seven questions (material, place, level, known problems, sound, target, output) and picks a base preset plus a few changes. Every change is listed with its reason; nothing happens until you press “Apply”.
 
 - **App:** “Wizard…” button next to the preset. The suggestion updates with every answer.

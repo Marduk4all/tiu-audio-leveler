@@ -133,6 +133,7 @@ h2 { font-size: clamp(30px, 3.4vw, 44px); font-weight: 700; text-wrap: balance; 
 
 .facts { list-style: square; padding-left: 1.1em; }
 .facts li::marker { color: var(--accent2); }
+.wizshot { display: block; width: 100%; max-width: 420px; height: auto; margin: 16px 0 24px; border: 2px solid var(--text); box-shadow: 10px 10px 0 var(--accent); }
 .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
 .shots img { border: 2px solid var(--text); box-shadow: 10px 10px 0 var(--accent); }
 .shots img + img { margin-top: 56px; box-shadow: 10px 10px 0 var(--accent2); }
