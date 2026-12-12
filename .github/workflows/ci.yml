@@ -28,9 +28,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Kein Apple-Silicon-Image: GitHub teilte macos-latest oft keinen Runner zu und
-        # macos-14 wird hier nicht angeboten. Apple Silicon: scripts/check-local.sh.
-        os: [ubuntu-latest, windows-latest, macos-15-intel]
+        # macOS auf Apple Silicon (macos-15, das Image hinter macos-latest). Der Intel-Runner
+        # macos-15-intel bekam in der CI wiederholt keinen Runner ("not acquired", Abbruch nach
+        # 15 Minuten). Falls auch macos-15 hängt: scripts/check-local.sh auf einem Mac ausführen.
+        os: [ubuntu-latest, windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
